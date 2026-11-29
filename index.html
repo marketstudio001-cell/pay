@@ -215,7 +215,21 @@ const REFRESH_MS = 60000;  // refresh live prices every 60 seconds
 // ====================================================
 
 let prices = { ...BACKUP_PRICES };
-let isLive = false, updatedAt = null, current = null;
+let isLive = false, updatedAt = null, current = null, lockedAmount = null;
+
+// Each coin's precision for the exact, unique payment amount (small enough to be a normal
+// amount on that chain, large enough to leave room for a unique per-request tail).
+const COIN_DECIMALS = { eth: 8, btc: 8, sol: 6, trx: 6 };
+
+// Builds an amount that always covers at least ACCESS_USD, with a small random tail added
+// (a few cents at most) so every request's exact amount is distinguishable in the wallet.
+function makeUniqueAmount(id) {
+  const decimals = COIN_DECIMALS[id];
+  const unit = Math.pow(10, -decimals);
+  const neededUnits = Math.ceil((ACCESS_USD / prices[id]) / unit - 1e-9);
+  const nonce = Math.floor(Math.random() * 300) + 1; // 1–300 extra smallest units
+  return ((neededUnits + nonce) * unit).toFixed(decimals);
+}
 
 document.querySelectorAll(".usd").forEach(el => el.textContent = "$" + ACCESS_USD);
 
@@ -262,7 +276,7 @@ function revealSent() { copyAddrBtn.hidden = true; sentBtn.hidden = false; sentB
 sentBtn.addEventListener("click", async () => {
   const c = current;
   sentBtn.disabled = true; sentBtn.textContent = "Recording…";
-  const amount = coinAmount(c.id);
+  const amount = lockedAmount;
   try {
     await callApi("create_request", { network: c.name, coin: c.coin, amount, address: c.address });
   } catch (err) { /* best-effort: the thanks screen still shows even if this call failed */ }
@@ -282,7 +296,7 @@ CHAINS.forEach(c => {
   const b = document.createElement("button");
   b.className = "chain";
   b.innerHTML = `<div class="dot" style="background:${c.color}">${c.letter}</div><div><b>${c.name}</b><span id="sub-${c.id}">${c.sub}</span></div>`;
-  b.addEventListener("click", () => { current = c; resetSent(); render(); show("addr"); });
+  b.addEventListener("click", () => { current = c; lockedAmount = makeUniqueAmount(c.id); resetSent(); render(); show("addr"); });
   list.appendChild(b);
 });
 
@@ -294,11 +308,11 @@ function render() {
   document.getElementById("addr-title").textContent = "Pay with " + c.name;
   document.getElementById("addr-net").textContent = c.name;
   document.getElementById("addr-coin").textContent = c.coin;
-  document.getElementById("addr-amount").textContent = coinAmount(c.id);
+  document.getElementById("addr-amount").textContent = lockedAmount;
   document.getElementById("addr-rate").textContent = "1 " + c.coin + " = " + fmtUsd(prices[c.id]);
   document.getElementById("addr-text").textContent = c.address;
   document.getElementById("addr-note").textContent =
-    `Send only ${c.coin} on the ${c.name} network to this address. Coins sent on a different network can be lost. If your exchange charges a withdrawal fee, add it on top.`;
+    `Send exactly this amount, with every decimal, on the ${c.name} network. The exact amount is unique to your request, so it's how the owner matches your payment to your account. Coins sent on a different network can be lost.`;
   setStatus("status2");
 }
 
