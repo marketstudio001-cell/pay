@@ -83,6 +83,31 @@ button { font: inherit; cursor: pointer; }
 .small-btn { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 8px; padding: 8px 14px; font-weight: 600; font-size: 13px; }
 .empty { font-size: 14px; color: var(--muted); text-align: center; padding: 12px 0; }
 .req-txid { font-family: var(--mono); font-size: 13px; color: var(--accent); text-decoration: underline; }
+
+/* ---- Approved customer dashboard ---- */
+body.wide .wrap { max-width: 640px; }
+.dash-hero {
+  background: linear-gradient(135deg, var(--accent) 0%, #ef5da8 100%);
+  border-radius: 18px; padding: 28px; color: #1b1204;
+  display: flex; flex-direction: column; gap: 6px;
+}
+.dash-hero-top { margin-bottom: 4px; }
+.dash-hero .badge-approved { background: rgba(255,255,255,.55); color: #0d3a1e; }
+.dash-hero h1 { font-size: clamp(26px, 7vw, 32px); color: #1b1204; }
+.dash-hero p { color: rgba(27,18,4,.75); }
+.dash-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 16px; }
+.dash-tile { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px; text-align: center; }
+.dash-tile-label { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 600; margin-bottom: 6px; }
+.dash-tile-value { font-family: var(--display); font-weight: 700; font-size: 18px; word-break: break-word; }
+.dash-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 16px; }
+.dash-action { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 10px; }
+.dash-action h2 { font-family: var(--display); font-size: 17px; margin: 0; }
+.dash-action p { font-size: 13px; }
+.dash-icon { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; font-size: 19px; }
+.dash-icon-a { background: #e9f2ff; }
+.dash-icon-b { background: #ffe9f3; }
+@media (prefers-color-scheme: dark) { .dash-icon-a { background: #16314f; } .dash-icon-b { background: #4a1930; } }
+@media (max-width: 480px) { .dash-stats, .dash-grid { grid-template-columns: 1fr; } }
 @media (max-width: 380px) { .chains { grid-template-columns: 1fr; } .card { padding: 22px; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
@@ -168,16 +193,59 @@ button { font: inherit; cursor: pointer; }
     <p>The owner will confirm your payment in their wallet and approve your access. Sign in again any time to check your status.</p>
   </section>
 
-  <!-- Status: shown when a signed-in customer already has a pending or approved request -->
+  <!-- Status: shown when a signed-in customer has a pending request -->
   <section class="card" id="step-status" hidden>
-    <div class="eyebrow" id="status-eyebrow">Payment status</div>
-    <h1 id="status-title">Payment under review</h1>
+    <div class="eyebrow">Payment status</div>
+    <h1>Payment under review</h1>
     <div class="addr-box">
       <div class="row"><span>Amount</span><span id="status-amount"></span></div>
       <div class="row"><span>Network</span><span id="status-network"></span></div>
-      <div class="row"><span>Status</span><span id="status-badge"></span></div>
+      <div class="row"><span>Status</span><span class="badge badge-pending">Pending</span></div>
     </div>
-    <p id="status-note"></p>
+    <p>The owner hasn't confirmed this payment yet. Check back later.</p>
+  </section>
+
+  <!-- Dashboard: shown once a customer's payment is approved -->
+  <section id="step-dashboard" hidden>
+    <div class="dash-hero">
+      <div class="dash-hero-top">
+        <span class="badge badge-approved">● Access Active</span>
+      </div>
+      <h1 id="dash-title">Welcome back</h1>
+      <p id="dash-sub">Your access has been approved.</p>
+    </div>
+
+    <div class="dash-stats">
+      <div class="dash-tile">
+        <div class="dash-tile-label">Amount paid</div>
+        <div class="dash-tile-value" id="dash-amount">—</div>
+      </div>
+      <div class="dash-tile">
+        <div class="dash-tile-label">Network</div>
+        <div class="dash-tile-value" id="dash-network">—</div>
+      </div>
+      <div class="dash-tile">
+        <div class="dash-tile-label">Member since</div>
+        <div class="dash-tile-value" id="dash-since">—</div>
+      </div>
+    </div>
+
+    <div class="dash-grid">
+      <div class="dash-action">
+        <div class="dash-icon dash-icon-a">⬇</div>
+        <h2>Your download</h2>
+        <p>This is a placeholder — add your real file or link here once you're ready.</p>
+        <button class="btn" type="button" disabled>Coming soon</button>
+      </div>
+      <div class="dash-action">
+        <div class="dash-icon dash-icon-b">🔗</div>
+        <h2>Community access</h2>
+        <p>This is a placeholder — add your group, site or tool link here once you're ready.</p>
+        <button class="btn" type="button" disabled>Coming soon</button>
+      </div>
+    </div>
+
+    <button class="back" id="dash-signout" type="button" style="margin-top:4px">Sign out</button>
   </section>
 
   <!-- Admin dashboard -->
@@ -275,7 +343,7 @@ function setStatus(id) {
   el.querySelector("span").textContent = statusText();
 }
 
-const steps = { account: "step-account", offer: "step-offer", chain: "step-chain", addr: "step-addr", sent: "step-sent", status: "step-status", admin: "step-admin" };
+const steps = { account: "step-account", offer: "step-offer", chain: "step-chain", addr: "step-addr", sent: "step-sent", status: "step-status", dashboard: "step-dashboard", admin: "step-admin" };
 const copyAddrBtn = document.getElementById("copy-addr"), sentBtn = document.getElementById("sent-btn");
 const txidField = document.getElementById("txid-field"), txidInput = document.getElementById("tx-id");
 function resetSent() { copyAddrBtn.hidden = false; sentBtn.hidden = true; txidField.hidden = true; txidInput.value = ""; }
@@ -299,6 +367,7 @@ sentBtn.addEventListener("click", async () => {
 });
 function show(step) {
   Object.entries(steps).forEach(([k, id]) => document.getElementById(id).hidden = k !== step);
+  document.body.classList.toggle("wide", step === "dashboard");
   window.scrollTo({ top: 0 });
 }
 
@@ -414,17 +483,20 @@ async function afterSignedIn() {
   try {
     const result = await callApi("my_status", {});
     const req = result.ok ? result.request : null;
+    if (req && req.status === "approved") {
+      document.getElementById("dash-title").textContent = "Welcome back";
+      document.getElementById("dash-sub").textContent = currentEmail;
+      document.getElementById("dash-amount").textContent = req.amount + " " + req.coin;
+      document.getElementById("dash-network").textContent = req.network;
+      document.getElementById("dash-since").textContent = req.approvedAt
+        ? new Date(req.approvedAt).toLocaleDateString([], { year: "numeric", month: "short", day: "numeric" })
+        : "Today";
+      show("dashboard");
+      return;
+    }
     if (req) {
       document.getElementById("status-amount").textContent = req.amount + " " + req.coin;
       document.getElementById("status-network").textContent = req.network;
-      document.getElementById("status-badge").innerHTML = badgeHtml(req.status);
-      if (req.status === "approved") {
-        document.getElementById("status-title").textContent = "You're approved!";
-        document.getElementById("status-note").textContent = "Your access is active. Thanks for your payment.";
-      } else {
-        document.getElementById("status-title").textContent = "Payment under review";
-        document.getElementById("status-note").textContent = "The owner hasn't confirmed this payment yet. Check back later.";
-      }
       show("status");
       return;
     }
@@ -477,6 +549,14 @@ async function loadAdminRequests() {
   }
 }
 document.getElementById("admin-refresh").addEventListener("click", loadAdminRequests);
+
+document.getElementById("dash-signout").addEventListener("click", () => {
+  currentEmail = null; currentPasswordHash = null;
+  document.getElementById("acc-email").value = "";
+  document.getElementById("acc-pass").value = "";
+  setAccMode("signin");
+  show("account");
+});
 
 document.getElementById("account-form").addEventListener("submit", async e => {
   e.preventDefault();
