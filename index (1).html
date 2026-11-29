@@ -1,0 +1,377 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Three Dollar Access</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+:root {
+  --bg: #f3f4f7; --surface: #ffffff; --fg: #171a22; --muted: #5d6475; --line: #dfe2ea;
+  --accent: #e08a12; --accent-ink: #1b1204; --accent-soft: #fdf1df; --live: #1f9d55;
+  --display: "Sora", "Segoe UI", system-ui, sans-serif;
+  --body: "Inter", system-ui, -apple-system, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root {
+  --bg: #0f1218; --surface: #181c25; --fg: #eceef3; --muted: #9aa1b2; --line: #2a3040;
+  --accent: #f4a53a; --accent-ink: #1b1204; --accent-soft: #2b2112; --live: #3ccf7f; color-scheme: dark;
+} }
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 16px; line-height: 1.55;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 48px;
+}
+.wrap { max-width: 460px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+.brand { font-family: var(--display); font-weight: 700; font-size: 15px; letter-spacing: .02em; color: var(--muted); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 28px; display: flex; flex-direction: column; gap: 20px; }
+.eyebrow { font-size: 12px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); font-weight: 600; }
+h1 { font-family: var(--display); font-size: clamp(30px, 8vw, 40px); line-height: 1.1; margin: 0; text-wrap: balance; }
+.price { font-family: var(--display); font-weight: 700; font-size: 64px; line-height: 1; color: var(--accent); }
+.price small { font-size: 18px; color: var(--muted); font-weight: 500; margin-left: 6px; }
+p { margin: 0; color: var(--muted); }
+[hidden] { display: none !important; }
+button { font: inherit; cursor: pointer; }
+.btn { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 12px; padding: 15px 20px; font-weight: 600; font-size: 17px; width: 100%; transition: transform .12s ease, filter .12s ease; }
+.btn:hover { filter: brightness(1.05); }
+.btn:active { transform: scale(.985); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.back { background: none; border: 0; color: var(--muted); padding: 0; font-size: 14px; align-self: flex-start; }
+.back:hover { color: var(--fg); }
+.chains { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.chain { display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); text-align: left; transition: border-color .12s ease; }
+.chain:hover { border-color: var(--accent); }
+.chain .dot { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 14px; color: #fff; flex: none; }
+.chain b { display: block; font-weight: 600; }
+.chain span { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.addr-box { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.amount { font-family: var(--display); font-weight: 700; font-size: clamp(28px, 8vw, 36px); line-height: 1.1; font-variant-numeric: tabular-nums; word-break: break-all; }
+.amount b { color: var(--accent); }
+.addr { font-family: var(--mono); font-size: 14px; word-break: break-all; user-select: all; }
+.row { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; }
+.row span:first-child { color: var(--muted); }
+.row span:last-child { font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+.copy { background: var(--accent-soft); color: var(--fg); border: 1px solid var(--line); border-radius: 10px; padding: 10px; font-weight: 600; }
+.status { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+.status i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
+.status.live i { background: var(--live); }
+.note { font-size: 13px; background: var(--accent-soft); border-radius: 10px; padding: 12px 14px; color: var(--fg); }
+.foot { font-size: 13px; text-align: center; color: var(--muted); }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field label { font-size: 13px; font-weight: 600; }
+.field input { font: inherit; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; width: 100%; }
+.field input:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+.error { font-size: 13px; color: #c0392b; min-height: 1em; }
+.tabs { display: flex; gap: 4px; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 4px; }
+.tab { flex: 1; background: none; border: 0; border-radius: 9px; padding: 10px; font-weight: 600; font-size: 14px; color: var(--muted); }
+.tab[aria-selected="true"] { background: var(--surface); color: var(--fg); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+.btn[disabled] { opacity: .6; cursor: default; }
+.switch-line { font-size: 13px; color: var(--muted); text-align: center; }
+.switch-line button { background: none; border: 0; color: var(--accent); font-weight: 600; padding: 0; }
+@media (max-width: 380px) { .chains { grid-template-columns: 1fr; } .card { padding: 22px; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand">ACCESS PASS</div>
+
+  <section class="card" id="step-account">
+    <div class="eyebrow">Step 1 of 4</div>
+    <div class="tabs" role="tablist">
+      <button class="tab" id="tab-signup" type="button" role="tab" aria-selected="true">Sign up</button>
+      <button class="tab" id="tab-signin" type="button" role="tab" aria-selected="false">Sign in</button>
+    </div>
+    <h1 id="acc-title">Create your account</h1>
+    <p id="acc-sub">Use your Gmail address as your login ID, and set a password just for this site.</p>
+    <form id="account-form">
+      <div class="field">
+        <label for="acc-email">Gmail address</label>
+        <input type="email" id="acc-email" placeholder="you@gmail.com" autocomplete="username" required>
+      </div>
+      <div class="field" style="margin-top:14px">
+        <label for="acc-pass">Password for this site</label>
+        <input type="password" id="acc-pass" placeholder="Choose a password" autocomplete="new-password" minlength="4" required>
+      </div>
+      <div class="error" id="acc-error"></div>
+      <button class="btn" id="acc-continue" type="submit" style="margin-top:8px">Create account</button>
+    </form>
+    <div class="switch-line" id="acc-switch-line">
+      Already have an account? <button type="button" id="acc-switch">Sign in</button>
+    </div>
+  </section>
+
+  <section class="card" id="step-offer" hidden>
+    <div class="eyebrow">Step 2 of 4</div>
+    <h1>Pay <span class="usd"></span> to get access</h1>
+    <div class="price"><span class="usd"></span><small>USD</small></div>
+    <p>Pay once with crypto. You choose the network on the next screen.</p>
+    <button class="btn" id="pay-btn">Pay</button>
+  </section>
+
+  <section class="card" id="step-chain" hidden>
+    <button class="back" data-go="offer">← Back</button>
+    <div class="eyebrow">Step 3 of 4</div>
+    <h1>Choose how to pay</h1>
+    <div class="chains" id="chains"></div>
+    <div class="status" id="status"><i></i><span>Loading live prices…</span></div>
+  </section>
+
+  <section class="card" id="step-addr" hidden>
+    <button class="back" data-go="chain">← Choose another network</button>
+    <div class="eyebrow">Step 4 of 4</div>
+    <h1 id="addr-title">Pay with Ethereum</h1>
+    <div class="addr-box">
+      <div class="eyebrow">Send this amount</div>
+      <div class="amount"><span id="addr-amount"></span> <b id="addr-coin">ETH</b></div>
+      <button class="copy" data-copy="addr-amount" data-label="Copy amount">Copy amount</button>
+      <div class="row"><span>Equals</span><span>about <span class="usd"></span> USD</span></div>
+      <div class="row"><span>Rate</span><span id="addr-rate"></span></div>
+      <div class="row"><span>Network</span><span id="addr-net">Ethereum</span></div>
+      <div class="eyebrow" style="margin-top:4px">Send to this address</div>
+      <div class="addr" id="addr-text"></div>
+      <button class="copy" id="copy-addr" data-copy="addr-text" data-label="Copy address">Copy address</button>
+      <button class="btn" id="sent-btn" hidden>Amount sent</button>
+    </div>
+    <div class="status" id="status2"><i></i><span></span></div>
+    <div class="note" id="addr-note"></div>
+  </section>
+
+  <section class="card" id="step-sent" hidden>
+    <div class="eyebrow">Payment sent</div>
+    <h1>Thanks! We got your request</h1>
+    <div class="addr-box">
+      <div class="row"><span>Amount</span><span id="sent-amount"></span></div>
+      <div class="row"><span>Network</span><span id="sent-net"></span></div>
+      <div class="row"><span>Sent to</span><span class="addr" id="sent-addr" style="font-size:12px"></span></div>
+    </div>
+    <p>Your access will be unlocked once the payment arrives in the wallet. Blockchain transfers can take a few minutes.</p>
+    <button class="back" data-go="addr">← Back to payment details</button>
+  </section>
+
+  <div class="foot">Payments go straight to the site owner's wallet.</div>
+</div>
+
+<script>
+// ===================== SETTINGS =====================
+const ACCESS_USD = 3;   // access price in USD
+
+// Paste your Google Apps Script Web App URL here to save signups to a Google Sheet (free).
+// Setup steps are in the message this file was sent with. Leave as-is to disable saving.
+const SIGNUP_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzLRCs7Hz-4RU_8Oeqo0CtCnYVnRCGiH1DXD3H75_jVv_QukhRvIWNpy1xnr57zZWlMyQ/exec";
+
+const CHAINS = [
+  { id: "eth", gecko: "ethereum", name: "Ethereum", coin: "ETH", sub: "ERC-20 network",  color: "#627eea", letter: "Ξ",
+    address: "0x05B18050b259e4bf68966AB5Fa48cD8e687B91f9" },
+  { id: "btc", gecko: "bitcoin",  name: "Bitcoin",  coin: "BTC", sub: "Bitcoin network", color: "#f7931a", letter: "₿",
+    address: "bc1qhxx2g5k5etgwyuee7q5lxwx3uh7dydvhn82g7m" },
+  { id: "sol", gecko: "solana",   name: "Solana",   coin: "SOL", sub: "Solana network",  color: "#14b88f", letter: "S",
+    address: "AEYKmnFrugBQp5GwhvHY9Up2TTwg8Ft5TMdMgv7mgXKZ" },
+  { id: "trx", gecko: "tron",     name: "Tron",     coin: "TRX", sub: "TRC-20 network",  color: "#e5302f", letter: "T",
+    address: "TQxzYimKPkhhv1uEsfv38dxYWN1grbFogN" },
+];
+
+// Backup prices, used only if the live price service can't be reached
+const BACKUP_PRICES = { eth: 1645, btc: 59300, sol: 70.5, trx: 0.299 };
+const REFRESH_MS = 60000;  // refresh live prices every 60 seconds
+// ====================================================
+
+let prices = { ...BACKUP_PRICES };
+let isLive = false, updatedAt = null, current = null;
+
+document.querySelectorAll(".usd").forEach(el => el.textContent = "$" + ACCESS_USD);
+
+// USD -> coin amount, rounded UP to 4 significant digits so the payment never falls short
+function coinAmount(id) {
+  const x = ACCESS_USD / prices[id];
+  const e = Math.floor(Math.log10(x));
+  const decimals = Math.max(0, 3 - e);
+  const step = Math.pow(10, -decimals);
+  return (Math.ceil(x / step - 1e-9) * step).toFixed(decimals);
+}
+function fmtUsd(n) {
+  return "$" + n.toLocaleString("en-US", { maximumFractionDigits: n < 1 ? 4 : 2 });
+}
+
+async function loadPrices() {
+  const ids = CHAINS.map(c => c.gecko).join(",");
+  try {
+    const res = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd`, { cache: "no-store" });
+    if (!res.ok) throw new Error(res.status);
+    const data = await res.json();
+    CHAINS.forEach(c => { const p = data[c.gecko]?.usd; if (p > 0) prices[c.id] = p; });
+    isLive = true; updatedAt = new Date();
+  } catch (err) {
+    isLive = false;
+  }
+  render();
+}
+
+function statusText() {
+  if (isLive) return "Live price · updated " + updatedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  return "Live price unavailable · showing estimated amount";
+}
+function setStatus(id) {
+  const el = document.getElementById(id);
+  el.classList.toggle("live", isLive);
+  el.querySelector("span").textContent = statusText();
+}
+
+const steps = { account: "step-account", offer: "step-offer", chain: "step-chain", addr: "step-addr", sent: "step-sent" };
+const copyAddrBtn = document.getElementById("copy-addr"), sentBtn = document.getElementById("sent-btn");
+function resetSent() { copyAddrBtn.hidden = false; sentBtn.hidden = true; }
+function revealSent() { copyAddrBtn.hidden = true; sentBtn.hidden = false; sentBtn.focus(); }
+sentBtn.addEventListener("click", () => {
+  const c = current;
+  document.getElementById("sent-amount").textContent = coinAmount(c.id) + " " + c.coin;
+  document.getElementById("sent-net").textContent = c.name;
+  document.getElementById("sent-addr").textContent = c.address;
+  show("sent");
+});
+function show(step) {
+  Object.entries(steps).forEach(([k, id]) => document.getElementById(id).hidden = k !== step);
+  window.scrollTo({ top: 0 });
+}
+
+const list = document.getElementById("chains");
+CHAINS.forEach(c => {
+  const b = document.createElement("button");
+  b.className = "chain";
+  b.innerHTML = `<div class="dot" style="background:${c.color}">${c.letter}</div><div><b>${c.name}</b><span id="sub-${c.id}">${c.sub}</span></div>`;
+  b.addEventListener("click", () => { current = c; resetSent(); render(); show("addr"); });
+  list.appendChild(b);
+});
+
+function render() {
+  CHAINS.forEach(c => document.getElementById("sub-" + c.id).textContent = coinAmount(c.id) + " " + c.coin);
+  setStatus("status");
+  if (!current) return;
+  const c = current;
+  document.getElementById("addr-title").textContent = "Pay with " + c.name;
+  document.getElementById("addr-net").textContent = c.name;
+  document.getElementById("addr-coin").textContent = c.coin;
+  document.getElementById("addr-amount").textContent = coinAmount(c.id);
+  document.getElementById("addr-rate").textContent = "1 " + c.coin + " = " + fmtUsd(prices[c.id]);
+  document.getElementById("addr-text").textContent = c.address;
+  document.getElementById("addr-note").textContent =
+    `Send only ${c.coin} on the ${c.name} network to this address. Coins sent on a different network can be lost. If your exchange charges a withdrawal fee, add it on top.`;
+  setStatus("status2");
+}
+
+// ---- Account: sign up / sign in, with the password hashed before it ever leaves the browser ----
+let accMode = "signup"; // "signup" | "signin"
+const accTitleEl = document.getElementById("acc-title"), accSubEl = document.getElementById("acc-sub");
+const accContinueBtn = document.getElementById("acc-continue"), accErrorEl = document.getElementById("acc-error");
+const accSwitchLine = document.getElementById("acc-switch-line"), accSwitchBtn = document.getElementById("acc-switch");
+const tabSignup = document.getElementById("tab-signup"), tabSignin = document.getElementById("tab-signin");
+
+function setAccMode(mode) {
+  accMode = mode;
+  const isSignup = mode === "signup";
+  tabSignup.setAttribute("aria-selected", String(isSignup));
+  tabSignin.setAttribute("aria-selected", String(!isSignup));
+  accTitleEl.textContent = isSignup ? "Create your account" : "Sign in";
+  accSubEl.textContent = isSignup
+    ? "Use your Gmail address as your login ID, and set a password just for this site."
+    : "Enter the Gmail address and password you used before.";
+  accContinueBtn.textContent = isSignup ? "Create account" : "Sign in";
+  accSwitchLine.innerHTML = isSignup
+    ? 'Already have an account? <button type="button" id="acc-switch">Sign in</button>'
+    : 'New here? <button type="button" id="acc-switch">Create an account</button>';
+  document.getElementById("acc-switch").addEventListener("click", () => setAccMode(isSignup ? "signin" : "signup"));
+  document.getElementById("acc-pass").autocomplete = isSignup ? "new-password" : "current-password";
+  accErrorEl.textContent = "";
+}
+tabSignup.addEventListener("click", () => setAccMode("signup"));
+tabSignin.addEventListener("click", () => setAccMode("signin"));
+accSwitchBtn.addEventListener("click", () => setAccMode("signin"));
+
+// SHA-256 hash, salted with the (lowercased) email, so the sheet never holds a plain password
+async function hashPassword(email, password) {
+  const enc = new TextEncoder().encode(password + "|" + email.trim().toLowerCase());
+  const digest = await crypto.subtle.digest("SHA-256", enc);
+  return Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function callAccountApi(action, email, passwordHash) {
+  // Returns { ok: true } or { ok: false, error } — or throws if the script URL isn't set up
+  if (!SIGNUP_SCRIPT_URL || SIGNUP_SCRIPT_URL.includes("PASTE_YOUR")) {
+    throw new Error("not_configured");
+  }
+  const res = await fetch(SIGNUP_SCRIPT_URL, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain;charset=utf-8" }, // avoids a CORS preflight that Apps Script can't answer
+    body: JSON.stringify({ action, email, passwordHash }),
+  });
+  return res.json();
+}
+
+document.getElementById("account-form").addEventListener("submit", async e => {
+  e.preventDefault();
+  const email = document.getElementById("acc-email").value.trim();
+  const password = document.getElementById("acc-pass").value;
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { accErrorEl.textContent = "Enter a valid email address."; return; }
+  if (password.length < 4) { accErrorEl.textContent = "Password must be at least 4 characters."; return; }
+  accErrorEl.textContent = "";
+  accContinueBtn.disabled = true;
+  accContinueBtn.textContent = accMode === "signup" ? "Creating account…" : "Signing in…";
+  try {
+    const passwordHash = await hashPassword(email, password);
+    const result = await callAccountApi(accMode, email, passwordHash);
+    if (result.ok) {
+      show("offer");
+    } else if (result.error === "exists") {
+      accErrorEl.textContent = "An account with this email already exists. Switch to Sign in.";
+    } else if (result.error === "not_found" || result.error === "bad_password") {
+      accErrorEl.textContent = "Email or password is incorrect.";
+    } else {
+      accErrorEl.textContent = "Something went wrong. Please try again.";
+    }
+  } catch (err) {
+    if (err.message === "not_configured") {
+      // No backend configured yet: let the visitor through so the rest of the page still works.
+      show("offer");
+    } else {
+      accErrorEl.textContent = "Could not reach the server. Check your connection and try again.";
+    }
+  } finally {
+    accContinueBtn.disabled = false;
+    accContinueBtn.textContent = accMode === "signup" ? "Create account" : "Sign in";
+  }
+});
+
+document.getElementById("pay-btn").addEventListener("click", () => show("chain"));
+document.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => {
+  if (b.dataset.go !== "addr") document.querySelectorAll("[data-copy]").forEach(x => x.textContent = x.dataset.label);
+  show(b.dataset.go);
+}));
+
+document.querySelectorAll("[data-copy]").forEach(b => b.addEventListener("click", e => {
+  const btn = e.currentTarget, text = document.getElementById(btn.dataset.copy);
+  const isAddr = btn === copyAddrBtn;
+  // Show "Amount sent" shortly after Copy address is clicked, whether or not the clipboard worked
+  if (isAddr) setTimeout(() => { btn.textContent = btn.dataset.label; revealSent(); }, 900);
+  const done = () => {
+    btn.textContent = "Copied";
+    if (!isAddr) setTimeout(() => btn.textContent = btn.dataset.label, 1800);
+  };
+  const fallback = () => {
+    const r = document.createRange(); r.selectNodeContents(text);
+    const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+    btn.textContent = "Selected, press Ctrl+C to copy";
+  };
+  try { navigator.clipboard.writeText(text.textContent).then(done, fallback); } catch { fallback(); }
+}));
+
+show("account");
+render();
+loadPrices();
+setInterval(loadPrices, REFRESH_MS);
+</script>
+</body>
+</html>
