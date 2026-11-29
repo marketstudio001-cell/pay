@@ -82,6 +82,7 @@ button { font: inherit; cursor: pointer; }
 .req-email { font-weight: 600; font-family: var(--mono); font-size: 13px; word-break: break-all; }
 .small-btn { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 8px; padding: 8px 14px; font-weight: 600; font-size: 13px; }
 .empty { font-size: 14px; color: var(--muted); text-align: center; padding: 12px 0; }
+.req-txid { font-family: var(--mono); font-size: 13px; color: var(--accent); text-decoration: underline; }
 @media (max-width: 380px) { .chains { grid-template-columns: 1fr; } .card { padding: 22px; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
@@ -145,6 +146,10 @@ button { font: inherit; cursor: pointer; }
       <div class="eyebrow" style="margin-top:4px">Send to this address</div>
       <div class="addr" id="addr-text"></div>
       <button class="copy" id="copy-addr" data-copy="addr-text" data-label="Copy address">Copy address</button>
+      <div class="field" id="txid-field" hidden>
+        <label for="tx-id">Transaction ID (optional, speeds up approval)</label>
+        <input type="text" id="tx-id" placeholder="Paste the transaction hash from your wallet">
+      </div>
       <button class="btn" id="sent-btn" hidden>Amount sent</button>
     </div>
     <div class="status" id="status2"><i></i><span></span></div>
@@ -158,6 +163,7 @@ button { font: inherit; cursor: pointer; }
       <div class="row"><span>Amount</span><span id="sent-amount"></span></div>
       <div class="row"><span>Network</span><span id="sent-net"></span></div>
       <div class="row"><span>Sent to</span><span class="addr" id="sent-addr" style="font-size:12px"></span></div>
+      <div class="row" id="sent-txid-row" hidden><span>Tx ID</span><span class="addr" id="sent-txid" style="font-size:11px"></span></div>
     </div>
     <p>The owner will confirm your payment in their wallet and approve your access. Sign in again any time to check your status.</p>
   </section>
@@ -271,18 +277,23 @@ function setStatus(id) {
 
 const steps = { account: "step-account", offer: "step-offer", chain: "step-chain", addr: "step-addr", sent: "step-sent", status: "step-status", admin: "step-admin" };
 const copyAddrBtn = document.getElementById("copy-addr"), sentBtn = document.getElementById("sent-btn");
-function resetSent() { copyAddrBtn.hidden = false; sentBtn.hidden = true; }
-function revealSent() { copyAddrBtn.hidden = true; sentBtn.hidden = false; sentBtn.focus(); }
+const txidField = document.getElementById("txid-field"), txidInput = document.getElementById("tx-id");
+function resetSent() { copyAddrBtn.hidden = false; sentBtn.hidden = true; txidField.hidden = true; txidInput.value = ""; }
+function revealSent() { copyAddrBtn.hidden = true; sentBtn.hidden = false; txidField.hidden = false; sentBtn.focus(); }
 sentBtn.addEventListener("click", async () => {
   const c = current;
+  const txId = txidInput.value.trim();
   sentBtn.disabled = true; sentBtn.textContent = "Recording…";
   const amount = lockedAmount;
   try {
-    await callApi("create_request", { network: c.name, coin: c.coin, amount, address: c.address });
+    await callApi("create_request", { network: c.name, coin: c.coin, amount, address: c.address, txId });
   } catch (err) { /* best-effort: the thanks screen still shows even if this call failed */ }
   document.getElementById("sent-amount").textContent = amount + " " + c.coin;
   document.getElementById("sent-net").textContent = c.name;
   document.getElementById("sent-addr").textContent = c.address;
+  const txRow = document.getElementById("sent-txid-row");
+  if (txId) { document.getElementById("sent-txid").textContent = txId; txRow.hidden = false; }
+  else { txRow.hidden = true; }
   sentBtn.disabled = false; sentBtn.textContent = "Amount sent";
   show("sent");
 });
@@ -384,6 +395,16 @@ function badgeHtml(status) {
     : '<span class="badge badge-pending">Pending</span>';
 }
 
+function explorerUrl(network, txId) {
+  const map = {
+    Ethereum: "https://etherscan.io/tx/",
+    Bitcoin: "https://www.blockchain.com/explorer/transactions/btc/",
+    Solana: "https://solscan.io/tx/",
+    Tron: "https://tronscan.org/#/transaction/",
+  };
+  return (map[network] || "") + encodeURIComponent(txId);
+}
+
 async function afterSignedIn() {
   if (currentEmail.toLowerCase() === ADMIN_EMAIL.toLowerCase()) {
     show("admin");
@@ -429,9 +450,15 @@ async function loadAdminRequests() {
         <div class="row"><span>Amount</span><span>${r.amount} ${r.coin}</span></div>
         <div class="row"><span>Network</span><span>${r.network}</span></div>
         <div class="row"><span>Status</span><span>${badgeHtml(r.status)}</span></div>
+        ${r.txId ? '<div class="row"><span>Tx ID</span><a class="req-txid" target="_blank" rel="noopener"></a></div>' : ""}
         ${r.status === "pending" ? '<button class="small-btn" type="button">Approve</button>' : ""}
       `;
       card.querySelector(".req-email").textContent = r.email; // set via textContent to avoid any markup injection
+      if (r.txId) {
+        const a = card.querySelector(".req-txid");
+        a.textContent = r.txId.length > 18 ? r.txId.slice(0, 8) + "…" + r.txId.slice(-6) : r.txId;
+        a.href = explorerUrl(r.network, r.txId);
+      }
       if (r.status === "pending") {
         card.querySelector(".small-btn").addEventListener("click", async e => {
           const btn = e.currentTarget;
