@@ -73,6 +73,15 @@ button { font: inherit; cursor: pointer; }
 .btn[disabled] { opacity: .6; cursor: default; }
 .switch-line { font-size: 13px; color: var(--muted); text-align: center; }
 .switch-line button { background: none; border: 0; color: var(--accent); font-weight: 600; padding: 0; }
+.badge { display: inline-block; font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; }
+.badge-pending { background: #fdf1df; color: #8a5a00; }
+.badge-approved { background: #dff3e6; color: #1b7a3d; }
+@media (prefers-color-scheme: dark) { .badge-pending { background: #3a2c0f; color: #f4b43a; } .badge-approved { background: #10361f; color: #4fd37c; } }
+.req-card { border: 1px solid var(--line); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 8px; background: var(--bg); }
+.req-card .row span:last-child { text-align: right; }
+.req-email { font-weight: 600; font-family: var(--mono); font-size: 13px; word-break: break-all; }
+.small-btn { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 8px; padding: 8px 14px; font-weight: 600; font-size: 13px; }
+.empty { font-size: 14px; color: var(--muted); text-align: center; padding: 12px 0; }
 @media (max-width: 380px) { .chains { grid-template-columns: 1fr; } .card { padding: 22px; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
@@ -150,8 +159,28 @@ button { font: inherit; cursor: pointer; }
       <div class="row"><span>Network</span><span id="sent-net"></span></div>
       <div class="row"><span>Sent to</span><span class="addr" id="sent-addr" style="font-size:12px"></span></div>
     </div>
-    <p>Your access will be unlocked once the payment arrives in the wallet. Blockchain transfers can take a few minutes.</p>
-    <button class="back" data-go="addr">← Back to payment details</button>
+    <p>The owner will confirm your payment in their wallet and approve your access. Sign in again any time to check your status.</p>
+  </section>
+
+  <!-- Status: shown when a signed-in customer already has a pending or approved request -->
+  <section class="card" id="step-status" hidden>
+    <div class="eyebrow" id="status-eyebrow">Payment status</div>
+    <h1 id="status-title">Payment under review</h1>
+    <div class="addr-box">
+      <div class="row"><span>Amount</span><span id="status-amount"></span></div>
+      <div class="row"><span>Network</span><span id="status-network"></span></div>
+      <div class="row"><span>Status</span><span id="status-badge"></span></div>
+    </div>
+    <p id="status-note"></p>
+  </section>
+
+  <!-- Admin dashboard -->
+  <section class="card" id="step-admin" hidden>
+    <div class="eyebrow">Admin</div>
+    <h1>Payment requests</h1>
+    <p>Check your wallet for each amount below, then approve the ones that have arrived.</p>
+    <button class="back" id="admin-refresh" type="button">↻ Refresh list</button>
+    <div id="admin-list" style="display:flex;flex-direction:column;gap:12px"></div>
   </section>
 
   <div class="foot">Payments go straight to the site owner's wallet.</div>
@@ -164,6 +193,10 @@ const ACCESS_USD = 3;   // access price in USD
 // Paste your Google Apps Script Web App URL here to save signups to a Google Sheet (free).
 // Setup steps are in the message this file was sent with. Leave as-is to disable saving.
 const SIGNUP_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzLRCs7Hz-4RU_8Oeqo0CtCnYVnRCGiH1DXD3H75_jVv_QukhRvIWNpy1xnr57zZWlMyQ/exec";
+
+// Signing in with this email opens the admin dashboard instead of the payment flow.
+// Must match ADMIN_EMAIL in the Google Apps Script exactly (case doesn't matter).
+const ADMIN_EMAIL = "omi529061@gmail.com";
 
 const CHAINS = [
   { id: "eth", gecko: "ethereum", name: "Ethereum", coin: "ETH", sub: "ERC-20 network",  color: "#627eea", letter: "Ξ",
@@ -222,15 +255,21 @@ function setStatus(id) {
   el.querySelector("span").textContent = statusText();
 }
 
-const steps = { account: "step-account", offer: "step-offer", chain: "step-chain", addr: "step-addr", sent: "step-sent" };
+const steps = { account: "step-account", offer: "step-offer", chain: "step-chain", addr: "step-addr", sent: "step-sent", status: "step-status", admin: "step-admin" };
 const copyAddrBtn = document.getElementById("copy-addr"), sentBtn = document.getElementById("sent-btn");
 function resetSent() { copyAddrBtn.hidden = false; sentBtn.hidden = true; }
 function revealSent() { copyAddrBtn.hidden = true; sentBtn.hidden = false; sentBtn.focus(); }
-sentBtn.addEventListener("click", () => {
+sentBtn.addEventListener("click", async () => {
   const c = current;
-  document.getElementById("sent-amount").textContent = coinAmount(c.id) + " " + c.coin;
+  sentBtn.disabled = true; sentBtn.textContent = "Recording…";
+  const amount = coinAmount(c.id);
+  try {
+    await callApi("create_request", { network: c.name, coin: c.coin, amount, address: c.address });
+  } catch (err) { /* best-effort: the thanks screen still shows even if this call failed */ }
+  document.getElementById("sent-amount").textContent = amount + " " + c.coin;
   document.getElementById("sent-net").textContent = c.name;
   document.getElementById("sent-addr").textContent = c.address;
+  sentBtn.disabled = false; sentBtn.textContent = "Amount sent";
   show("sent");
 });
 function show(step) {
@@ -298,18 +337,105 @@ async function hashPassword(email, password) {
   return Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, "0")).join("");
 }
 
-async function callAccountApi(action, email, passwordHash) {
-  // Returns { ok: true } or { ok: false, error } — or throws if the script URL isn't set up
+let currentEmail = null, currentPasswordHash = null;
+
+async function callApi(action, extra) {
+  // Returns the parsed JSON response, or throws if the script URL isn't set up or unreachable
   if (!SIGNUP_SCRIPT_URL || SIGNUP_SCRIPT_URL.includes("PASTE_YOUR")) {
     throw new Error("not_configured");
   }
   const res = await fetch(SIGNUP_SCRIPT_URL, {
     method: "POST",
     headers: { "Content-Type": "text/plain;charset=utf-8" }, // avoids a CORS preflight that Apps Script can't answer
+    body: JSON.stringify({ action, email: currentEmail, passwordHash: currentPasswordHash, ...extra }),
+  });
+  return res.json();
+}
+
+async function callAccountApi(action, email, passwordHash) {
+  if (!SIGNUP_SCRIPT_URL || SIGNUP_SCRIPT_URL.includes("PASTE_YOUR")) {
+    throw new Error("not_configured");
+  }
+  const res = await fetch(SIGNUP_SCRIPT_URL, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
     body: JSON.stringify({ action, email, passwordHash }),
   });
   return res.json();
 }
+
+function badgeHtml(status) {
+  return status === "approved"
+    ? '<span class="badge badge-approved">Approved</span>'
+    : '<span class="badge badge-pending">Pending</span>';
+}
+
+async function afterSignedIn() {
+  if (currentEmail.toLowerCase() === ADMIN_EMAIL.toLowerCase()) {
+    show("admin");
+    loadAdminRequests();
+    return;
+  }
+  try {
+    const result = await callApi("my_status", {});
+    const req = result.ok ? result.request : null;
+    if (req) {
+      document.getElementById("status-amount").textContent = req.amount + " " + req.coin;
+      document.getElementById("status-network").textContent = req.network;
+      document.getElementById("status-badge").innerHTML = badgeHtml(req.status);
+      if (req.status === "approved") {
+        document.getElementById("status-title").textContent = "You're approved!";
+        document.getElementById("status-note").textContent = "Your access is active. Thanks for your payment.";
+      } else {
+        document.getElementById("status-title").textContent = "Payment under review";
+        document.getElementById("status-note").textContent = "The owner hasn't confirmed this payment yet. Check back later.";
+      }
+      show("status");
+      return;
+    }
+  } catch (err) { /* if the status check fails, fall through to the normal payment flow */ }
+  show("offer");
+}
+
+async function loadAdminRequests() {
+  const listEl = document.getElementById("admin-list");
+  listEl.innerHTML = '<div class="empty">Loading…</div>';
+  try {
+    const result = await callApi("list_requests", {});
+    if (!result.ok || !result.requests.length) {
+      listEl.innerHTML = '<div class="empty">No payment requests yet.</div>';
+      return;
+    }
+    listEl.innerHTML = "";
+    result.requests.forEach(r => {
+      const card = document.createElement("div");
+      card.className = "req-card";
+      card.innerHTML = `
+        <div class="req-email"></div>
+        <div class="row"><span>Amount</span><span>${r.amount} ${r.coin}</span></div>
+        <div class="row"><span>Network</span><span>${r.network}</span></div>
+        <div class="row"><span>Status</span><span>${badgeHtml(r.status)}</span></div>
+        ${r.status === "pending" ? '<button class="small-btn" type="button">Approve</button>' : ""}
+      `;
+      card.querySelector(".req-email").textContent = r.email; // set via textContent to avoid any markup injection
+      if (r.status === "pending") {
+        card.querySelector(".small-btn").addEventListener("click", async e => {
+          const btn = e.currentTarget;
+          btn.disabled = true; btn.textContent = "Approving…";
+          try {
+            const res = await callApi("approve_request", { id: r.id });
+            if (res.ok) loadAdminRequests();
+            else { btn.disabled = false; btn.textContent = "Approve"; }
+          } catch (err) { btn.disabled = false; btn.textContent = "Approve"; }
+        });
+      }
+      listEl.appendChild(card);
+    });
+  } catch (err) {
+    listEl.innerHTML = '<div class="empty">Could not load requests. Check your connection and refresh.</div>';
+  }
+}
+document.getElementById("admin-refresh").addEventListener("click", loadAdminRequests);
 
 document.getElementById("account-form").addEventListener("submit", async e => {
   e.preventDefault();
@@ -324,7 +450,9 @@ document.getElementById("account-form").addEventListener("submit", async e => {
     const passwordHash = await hashPassword(email, password);
     const result = await callAccountApi(accMode, email, passwordHash);
     if (result.ok) {
-      show("offer");
+      currentEmail = email;
+      currentPasswordHash = passwordHash;
+      await afterSignedIn();
     } else if (result.error === "exists") {
       accErrorEl.textContent = "An account with this email already exists. Switch to Sign in.";
     } else if (result.error === "not_found" || result.error === "bad_password") {
@@ -335,7 +463,9 @@ document.getElementById("account-form").addEventListener("submit", async e => {
   } catch (err) {
     if (err.message === "not_configured") {
       // No backend configured yet: let the visitor through so the rest of the page still works.
-      show("offer");
+      currentEmail = email; currentPasswordHash = passwordHash;
+      if (email.toLowerCase() === ADMIN_EMAIL.toLowerCase()) show("admin");
+      else show("offer");
     } else {
       accErrorEl.textContent = "Could not reach the server. Check your connection and try again.";
     }
