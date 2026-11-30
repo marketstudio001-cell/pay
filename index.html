@@ -231,13 +231,13 @@ body.wide .wrap { max-width: 640px; }
     </div>
 
     <div class="dash-grid">
-      <div class="dash-action">
+      <div class="dash-action" id="dash-action-download">
         <div class="dash-icon dash-icon-a">⬇</div>
         <h2>Your download</h2>
         <p>This is a placeholder — add your real file or link here once you're ready.</p>
         <button class="btn" type="button" disabled>Coming soon</button>
       </div>
-      <div class="dash-action">
+      <div class="dash-action" id="dash-action-community">
         <div class="dash-icon dash-icon-b">🔗</div>
         <h2>Community access</h2>
         <p>This is a placeholder — add your group, site or tool link here once you're ready.</p>
@@ -249,12 +249,43 @@ body.wide .wrap { max-width: 640px; }
   </section>
 
   <!-- Admin dashboard -->
-  <section class="card" id="step-admin" hidden>
-    <div class="eyebrow">Admin</div>
-    <h1>Payment requests</h1>
-    <p>Check your wallet for each amount below, then approve the ones that have arrived.</p>
-    <button class="back" id="admin-refresh" type="button">↻ Refresh list</button>
-    <div id="admin-list" style="display:flex;flex-direction:column;gap:12px"></div>
+  <section id="step-admin" hidden>
+    <div class="dash-hero">
+      <div class="dash-hero-top"><span class="badge badge-approved">● Admin</span></div>
+      <h1>Admin dashboard</h1>
+      <p>Manage what every approved customer's dashboard shows, and approve pending payments.</p>
+    </div>
+
+    <div class="dash-grid" style="margin-top:16px">
+      <div class="dash-action">
+        <div class="dash-icon dash-icon-a">⬇</div>
+        <h2>Your download</h2>
+        <p>Shown on every approved customer's dashboard.</p>
+        <div class="field"><label for="c-download_title">Title</label><input id="c-download_title"></div>
+        <div class="field"><label for="c-download_desc">Description</label><input id="c-download_desc"></div>
+        <div class="field"><label for="c-download_url">Link URL</label><input id="c-download_url" placeholder="https://…"></div>
+        <div class="field"><label for="c-download_btn">Button text</label><input id="c-download_btn" placeholder="Open"></div>
+      </div>
+      <div class="dash-action">
+        <div class="dash-icon dash-icon-b">🔗</div>
+        <h2>Community access</h2>
+        <p>Shown on every approved customer's dashboard.</p>
+        <div class="field"><label for="c-community_title">Title</label><input id="c-community_title"></div>
+        <div class="field"><label for="c-community_desc">Description</label><input id="c-community_desc"></div>
+        <div class="field"><label for="c-community_url">Link URL</label><input id="c-community_url" placeholder="https://…"></div>
+        <div class="field"><label for="c-community_btn">Button text</label><input id="c-community_btn" placeholder="Open"></div>
+      </div>
+    </div>
+    <button class="btn" id="content-save-btn" type="button" style="margin-top:14px;max-width:260px">Save dashboard content</button>
+    <div class="error" id="content-status"></div>
+
+    <div class="card" style="margin-top:20px">
+      <div class="eyebrow">Payment requests</div>
+      <h1>Pending &amp; approved</h1>
+      <p>Check your wallet for each amount below, then approve the ones that have arrived.</p>
+      <button class="back" id="admin-refresh" type="button">↻ Refresh list</button>
+      <div id="admin-list" style="display:flex;flex-direction:column;gap:12px"></div>
+    </div>
   </section>
 
   <div class="foot">Payments go straight to the site owner's wallet.</div>
@@ -367,7 +398,7 @@ sentBtn.addEventListener("click", async () => {
 });
 function show(step) {
   Object.entries(steps).forEach(([k, id]) => document.getElementById(id).hidden = k !== step);
-  document.body.classList.toggle("wide", step === "dashboard");
+  document.body.classList.toggle("wide", step === "dashboard" || step === "admin");
   window.scrollTo({ top: 0 });
 }
 
@@ -474,10 +505,93 @@ function explorerUrl(network, txId) {
   return (map[network] || "") + encodeURIComponent(txId);
 }
 
+// ===================== DASHBOARD CONTENT (admin-editable) =====================
+const CONTENT_DEFAULTS = {
+  download_title: "Your download",
+  download_desc: "This is a placeholder — add your real file or link here once you're ready.",
+  download_url: "",
+  download_btn: "Open",
+  community_title: "Community access",
+  community_desc: "This is a placeholder — add your group, site or tool link here once you're ready.",
+  community_url: "",
+  community_btn: "Open",
+};
+
+function setDashCard(key, content) {
+  const root = document.getElementById("dash-action-" + key);
+  if (!root) return;
+  root.querySelector("h2").textContent = content[key + "_title"] || CONTENT_DEFAULTS[key + "_title"];
+  root.querySelector("p").textContent = content[key + "_desc"] || CONTENT_DEFAULTS[key + "_desc"];
+  const btn = root.querySelector("button");
+  const url = content[key + "_url"];
+  if (url) {
+    btn.disabled = false;
+    btn.textContent = content[key + "_btn"] || "Open";
+    btn.onclick = () => window.open(url, "_blank", "noopener");
+  } else {
+    btn.disabled = true;
+    btn.textContent = "Coming soon";
+    btn.onclick = null;
+  }
+}
+
+async function loadDashboardContent() {
+  let content = {};
+  try {
+    const result = await callApi("get_content", {});
+    if (result.ok && result.content) content = result.content;
+  } catch (err) { /* keep defaults if this fails */ }
+  const merged = { ...CONTENT_DEFAULTS, ...content };
+  setDashCard("download", merged);
+  setDashCard("community", merged);
+}
+
+async function loadAdminContent() {
+  let content = {};
+  try {
+    const result = await callApi("get_content", {});
+    if (result.ok && result.content) content = result.content;
+  } catch (err) { /* leave fields at their defaults */ }
+  const merged = { ...CONTENT_DEFAULTS, ...content };
+  Object.keys(CONTENT_DEFAULTS).forEach(key => {
+    const el = document.getElementById("c-" + key);
+    if (el) el.value = merged[key];
+  });
+}
+
+document.getElementById("content-save-btn").addEventListener("click", async () => {
+  const btn = document.getElementById("content-save-btn");
+  const statusEl = document.getElementById("content-status");
+  const content = {};
+  Object.keys(CONTENT_DEFAULTS).forEach(key => {
+    const el = document.getElementById("c-" + key);
+    content[key] = el ? el.value.trim() : "";
+  });
+  btn.disabled = true;
+  btn.textContent = "Saving…";
+  statusEl.textContent = "";
+  try {
+    const result = await callApi("update_content", { content });
+    if (result.ok) {
+      statusEl.style.color = "var(--live)";
+      statusEl.textContent = "Saved — customer dashboards will show this now.";
+    } else {
+      statusEl.style.color = "#c0392b";
+      statusEl.textContent = "Could not save. Please try again.";
+    }
+  } catch (err) {
+    statusEl.style.color = "#c0392b";
+    statusEl.textContent = "Could not reach the server.";
+  }
+  btn.disabled = false;
+  btn.textContent = "Save dashboard content";
+});
+
 async function afterSignedIn() {
   if (currentEmail.toLowerCase() === ADMIN_EMAIL.toLowerCase()) {
     show("admin");
     loadAdminRequests();
+    loadAdminContent();
     return;
   }
   try {
@@ -492,6 +606,7 @@ async function afterSignedIn() {
         ? new Date(req.approvedAt).toLocaleDateString([], { year: "numeric", month: "short", day: "numeric" })
         : "Today";
       show("dashboard");
+      loadDashboardContent();
       return;
     }
     if (req) {
