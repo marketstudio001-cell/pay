@@ -67,6 +67,7 @@ button { font: inherit; cursor: pointer; }
 .field input, .field textarea { font: inherit; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; width: 100%; }
 .field textarea { font-family: var(--mono); font-size: 13px; resize: vertical; min-height: 110px; }
 .field textarea.ind-code { min-height: 380px; line-height: 1.5; }
+.ind-code-count { font-size: 12px; color: var(--muted); text-align: right; margin-top: -2px; }
 .field input:focus-visible, .field textarea:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
 .error { font-size: 13px; color: #c0392b; min-height: 1em; }
 .tabs { display: flex; gap: 4px; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 4px; }
@@ -616,11 +617,28 @@ function renderIndicatorEditor(list) {
     const card = document.createElement("div");
     card.className = "ind-edit-card";
     card.innerHTML = `
-      <div class="field"><label>Name</label><input class="ind-name" value="${ind.name.replace(/"/g, "&quot;")}" placeholder="e.g. Trend Reversal Scanner"></div>
-      <div class="field"><label>Pine Script code</label><textarea class="ind-code" placeholder="//@version=5
-indicator(...)">${ind.code}</textarea></div>
+      <div class="field"><label>Name</label><input class="ind-name" placeholder="e.g. Trend Reversal Scanner"></div>
+      <div class="field">
+        <label>Pine Script code</label>
+        <textarea class="ind-code" placeholder="//@version=5
+indicator(...)"></textarea>
+        <div class="ind-code-count"></div>
+      </div>
       <button class="back ind-delete" type="button">Delete this indicator</button>
     `;
+    // Set values via the DOM property (not innerHTML) so nothing in the pasted
+    // code — quotes, <, >, & — can ever be misread as markup or get altered.
+    const nameInput = card.querySelector(".ind-name");
+    const codeInput = card.querySelector(".ind-code");
+    const countEl = card.querySelector(".ind-code-count");
+    nameInput.value = ind.name;
+    codeInput.value = ind.code;
+    function updateCount() {
+      const lines = codeInput.value ? codeInput.value.split("\n").length : 0;
+      countEl.textContent = lines + (lines === 1 ? " line" : " lines") + " · " + codeInput.value.length.toLocaleString() + " characters saved here";
+    }
+    updateCount();
+    codeInput.addEventListener("input", updateCount);
     card.querySelector(".ind-delete").addEventListener("click", () => {
       list.splice(i, 1);
       renderIndicatorEditor(list);
