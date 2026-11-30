@@ -276,6 +276,18 @@ body.wide .wrap { max-width: 640px; }
 
     <div class="dash-grid" style="margin-top:16px">
       <div class="dash-action">
+        <div class="dash-icon dash-icon-c">📊</div>
+        <h2>Overview</h2>
+        <p>Customers, active members, pending payments and revenue at a glance.</p>
+        <button class="btn" id="admin-open-overview" type="button">Open</button>
+      </div>
+      <div class="dash-action">
+        <div class="dash-icon dash-icon-b">👥</div>
+        <h2>Customer management</h2>
+        <p>Every signed-up customer and their membership status.</p>
+        <button class="btn" id="admin-open-customers" type="button">Open</button>
+      </div>
+      <div class="dash-action">
         <div class="dash-icon dash-icon-a">📈</div>
         <h2>Indicators</h2>
         <p>Add or update the Pine Script indicators customers can see.</p>
@@ -296,6 +308,30 @@ body.wide .wrap { max-width: 640px; }
     </div>
 
     <button class="back" id="admin-signout" type="button" style="margin-top:4px">Sign out</button>
+  </section>
+
+  <!-- Admin: overview -->
+  <section class="card" id="step-admin-overview" hidden>
+    <button class="back" data-go="admin">← Back</button>
+    <div class="eyebrow">Admin</div>
+    <h1>Overview</h1>
+    <div class="dash-stats" id="overview-stats" style="grid-template-columns:repeat(2,1fr)">
+      <div class="dash-tile"><div class="dash-tile-label">Total customers</div><div class="dash-tile-value" id="ov-total">—</div></div>
+      <div class="dash-tile"><div class="dash-tile-label">Active members</div><div class="dash-tile-value" id="ov-active">—</div></div>
+      <div class="dash-tile"><div class="dash-tile-label">Pending payments</div><div class="dash-tile-value" id="ov-pending">—</div></div>
+      <div class="dash-tile"><div class="dash-tile-label">Total revenue (approx)</div><div class="dash-tile-value" id="ov-revenue">—</div></div>
+    </div>
+    <button class="back" id="overview-refresh" type="button">↻ Refresh</button>
+  </section>
+
+  <!-- Admin: customer management -->
+  <section class="card" id="step-admin-customers" hidden>
+    <button class="back" data-go="admin">← Back</button>
+    <div class="eyebrow">Admin</div>
+    <h1>Customer management</h1>
+    <p>Every signed-up customer and their current membership status.</p>
+    <button class="back" id="customers-refresh" type="button">↻ Refresh list</button>
+    <div id="customers-list" style="display:flex;flex-direction:column;gap:10px"></div>
   </section>
 
   <!-- Admin: manage indicators -->
@@ -419,7 +455,8 @@ function setStatus(id) {
 const steps = {
   account: "step-account", offer: "step-offer", chain: "step-chain", addr: "step-addr", sent: "step-sent", status: "step-status",
   dashboard: "step-dashboard", "cust-indicators": "step-cust-indicators", "cust-indicator-code": "step-cust-indicator-code",
-  admin: "step-admin", "admin-indicators": "step-admin-indicators", "admin-pending": "step-admin-pending", "admin-history": "step-admin-history",
+  admin: "step-admin", "admin-overview": "step-admin-overview", "admin-customers": "step-admin-customers",
+  "admin-indicators": "step-admin-indicators", "admin-pending": "step-admin-pending", "admin-history": "step-admin-history",
 };
 const copyAddrBtn = document.getElementById("copy-addr"), sentBtn = document.getElementById("sent-btn");
 const txidField = document.getElementById("txid-field"), txidInput = document.getElementById("tx-id");
@@ -760,6 +797,61 @@ document.getElementById("admin-open-pending").addEventListener("click", () => { 
 document.getElementById("admin-open-history").addEventListener("click", () => { show("admin-history"); loadAdminHistory(); });
 document.getElementById("admin-pending-refresh").addEventListener("click", loadAdminPending);
 document.getElementById("admin-history-refresh").addEventListener("click", loadAdminHistory);
+
+// ===================== ADMIN: overview + customer management =====================
+async function loadAdminOverview() {
+  ["ov-total", "ov-active", "ov-pending", "ov-revenue"].forEach(id => document.getElementById(id).textContent = "…");
+  try {
+    const [custResult, reqResult] = await Promise.all([callApi("list_customers", {}), callApi("list_requests", {})]);
+    const customers = custResult.ok ? custResult.customers : [];
+    const requests = reqResult.ok ? reqResult.requests : [];
+    const activeCount = customers.filter(c => c.status === "approved").length;
+    const pendingCount = requests.filter(r => r.status === "pending").length;
+    const approvedCount = requests.filter(r => r.status === "approved").length;
+    document.getElementById("ov-total").textContent = customers.length;
+    document.getElementById("ov-active").textContent = activeCount;
+    document.getElementById("ov-pending").textContent = pendingCount;
+    document.getElementById("ov-revenue").textContent = "$" + (approvedCount * ACCESS_USD).toLocaleString();
+  } catch (err) {
+    ["ov-total", "ov-active", "ov-pending", "ov-revenue"].forEach(id => document.getElementById(id).textContent = "—");
+  }
+}
+document.getElementById("admin-open-overview").addEventListener("click", () => { show("admin-overview"); loadAdminOverview(); });
+document.getElementById("overview-refresh").addEventListener("click", loadAdminOverview);
+
+function customerStatusBadge(status) {
+  if (status === "approved") return '<span class="badge badge-approved">Active member</span>';
+  if (status === "pending") return '<span class="badge badge-pending">Payment pending</span>';
+  return '<span class="badge badge-pending">No payment yet</span>';
+}
+async function loadAdminCustomers() {
+  const listEl = document.getElementById("customers-list");
+  listEl.innerHTML = '<div class="empty">Loading…</div>';
+  try {
+    const result = await callApi("list_customers", {});
+    const customers = result.ok ? result.customers : [];
+    if (!customers.length) { listEl.innerHTML = '<div class="empty">No customers yet.</div>'; return; }
+    listEl.innerHTML = "";
+    customers.slice().reverse().forEach(c => {
+      const card = document.createElement("div");
+      card.className = "req-card";
+      card.innerHTML = `
+        <div class="req-email"></div>
+        <div class="row"><span>Joined</span><span></span></div>
+        <div class="row"><span>Status</span><span>${customerStatusBadge(c.status)}</span></div>
+      `;
+      card.querySelector(".req-email").textContent = c.email;
+      card.querySelectorAll(".row span")[1].textContent = c.joinedAt
+        ? new Date(c.joinedAt).toLocaleDateString([], { year: "numeric", month: "short", day: "numeric" })
+        : "—";
+      listEl.appendChild(card);
+    });
+  } catch (err) {
+    listEl.innerHTML = '<div class="empty">Could not load customers. Check your connection and refresh.</div>';
+  }
+}
+document.getElementById("admin-open-customers").addEventListener("click", () => { show("admin-customers"); loadAdminCustomers(); });
+document.getElementById("customers-refresh").addEventListener("click", loadAdminCustomers);
 
 function signOutToAccount() {
   currentEmail = null; currentPasswordHash = null;
