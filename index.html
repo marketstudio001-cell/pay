@@ -64,8 +64,9 @@ button { font: inherit; cursor: pointer; }
 .foot { font-size: 13px; text-align: center; color: var(--muted); }
 .field { display: flex; flex-direction: column; gap: 6px; }
 .field label { font-size: 13px; font-weight: 600; }
-.field input { font: inherit; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; width: 100%; }
-.field input:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+.field input, .field textarea { font: inherit; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; width: 100%; }
+.field textarea { font-family: var(--mono); font-size: 13px; resize: vertical; min-height: 110px; }
+.field input:focus-visible, .field textarea:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
 .error { font-size: 13px; color: #c0392b; min-height: 1em; }
 .tabs { display: flex; gap: 4px; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 4px; }
 .tab { flex: 1; background: none; border: 0; border-radius: 9px; padding: 10px; font-weight: 600; font-size: 14px; color: var(--muted); }
@@ -106,10 +107,15 @@ body.wide .wrap { max-width: 640px; }
 .dash-icon { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; font-size: 19px; }
 .dash-icon-a { background: #e9f2ff; }
 .dash-icon-b { background: #ffe9f3; }
-@media (prefers-color-scheme: dark) { .dash-icon-a { background: #16314f; } .dash-icon-b { background: #4a1930; } }
+.dash-icon-c { background: #eafbe9; }
+@media (prefers-color-scheme: dark) { .dash-icon-a { background: #16314f; } .dash-icon-b { background: #4a1930; } .dash-icon-c { background: #123a1c; } }
 @media (max-width: 480px) { .dash-stats, .dash-grid { grid-template-columns: 1fr; } }
 @media (max-width: 380px) { .chains { grid-template-columns: 1fr; } .card { padding: 22px; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+.ind-name-btn { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; font-weight: 600; font-size: 15px; text-align: left; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.ind-name-btn span.arrow { color: var(--muted); font-weight: 400; }
+.code-box { font-family: var(--mono); font-size: 13px; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 16px; overflow-x: auto; white-space: pre-wrap; word-break: break-word; max-height: 420px; overflow-y: auto; }
+.ind-edit-card { border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 10px; background: var(--bg); }
 </style>
 </head>
 <body>
@@ -230,62 +236,98 @@ body.wide .wrap { max-width: 640px; }
       </div>
     </div>
 
-    <div class="dash-grid">
-      <div class="dash-action" id="dash-action-download">
-        <div class="dash-icon dash-icon-a">⬇</div>
-        <h2>Your download</h2>
-        <p>This is a placeholder — add your real file or link here once you're ready.</p>
-        <button class="btn" type="button" disabled>Coming soon</button>
-      </div>
-      <div class="dash-action" id="dash-action-community">
-        <div class="dash-icon dash-icon-b">🔗</div>
-        <h2>Community access</h2>
-        <p>This is a placeholder — add your group, site or tool link here once you're ready.</p>
-        <button class="btn" type="button" disabled>Coming soon</button>
+    <div class="dash-grid" style="grid-template-columns:1fr">
+      <div class="dash-action">
+        <div class="dash-icon dash-icon-a">📈</div>
+        <h2>Indicators</h2>
+        <p>View the TradingView Pine Script code for each indicator.</p>
+        <button class="btn" id="cust-open-indicators" type="button">Open</button>
       </div>
     </div>
 
     <button class="back" id="dash-signout" type="button" style="margin-top:4px">Sign out</button>
   </section>
 
-  <!-- Admin dashboard -->
+  <!-- Customer: indicator name list -->
+  <section class="card" id="step-cust-indicators" hidden>
+    <button class="back" data-go="dashboard">← Back</button>
+    <div class="eyebrow">Indicators</div>
+    <h1>Available indicators</h1>
+    <p>Tap an indicator to get its Pine Script code.</p>
+    <div id="cust-indicator-list" style="display:flex;flex-direction:column;gap:10px"></div>
+  </section>
+
+  <!-- Customer: one indicator's Pine Script code -->
+  <section class="card" id="step-cust-indicator-code" hidden>
+    <button class="back" data-go="cust-indicators">← Back</button>
+    <div class="eyebrow">Indicator</div>
+    <h1 id="cust-code-title">—</h1>
+    <pre class="code-box" id="cust-code-text"></pre>
+    <button class="btn" id="cust-code-copy" type="button">Copy Pine Script code</button>
+  </section>
+
+  <!-- Admin dashboard (hub) -->
   <section id="step-admin" hidden>
     <div class="dash-hero">
       <div class="dash-hero-top"><span class="badge badge-approved">● Admin</span></div>
       <h1>Admin dashboard</h1>
-      <p>Manage what every approved customer's dashboard shows, and approve pending payments.</p>
+      <p>Manage indicators and review payments.</p>
     </div>
 
     <div class="dash-grid" style="margin-top:16px">
       <div class="dash-action">
-        <div class="dash-icon dash-icon-a">⬇</div>
-        <h2>Your download</h2>
-        <p>Shown on every approved customer's dashboard.</p>
-        <div class="field"><label for="c-download_title">Title</label><input id="c-download_title"></div>
-        <div class="field"><label for="c-download_desc">Description</label><input id="c-download_desc"></div>
-        <div class="field"><label for="c-download_url">Link URL</label><input id="c-download_url" placeholder="https://…"></div>
-        <div class="field"><label for="c-download_btn">Button text</label><input id="c-download_btn" placeholder="Open"></div>
+        <div class="dash-icon dash-icon-a">📈</div>
+        <h2>Indicators</h2>
+        <p>Add or update the Pine Script indicators customers can see.</p>
+        <button class="btn" id="admin-open-indicators" type="button">Open</button>
       </div>
       <div class="dash-action">
-        <div class="dash-icon dash-icon-b">🔗</div>
-        <h2>Community access</h2>
-        <p>Shown on every approved customer's dashboard.</p>
-        <div class="field"><label for="c-community_title">Title</label><input id="c-community_title"></div>
-        <div class="field"><label for="c-community_desc">Description</label><input id="c-community_desc"></div>
-        <div class="field"><label for="c-community_url">Link URL</label><input id="c-community_url" placeholder="https://…"></div>
-        <div class="field"><label for="c-community_btn">Button text</label><input id="c-community_btn" placeholder="Open"></div>
+        <div class="dash-icon dash-icon-b">⏳</div>
+        <h2>Pending payments</h2>
+        <p>Requests waiting for you to check and approve.</p>
+        <button class="btn" id="admin-open-pending" type="button">Open</button>
+      </div>
+      <div class="dash-action">
+        <div class="dash-icon dash-icon-c">✅</div>
+        <h2>Payment history</h2>
+        <p>Requests you've already approved.</p>
+        <button class="btn" id="admin-open-history" type="button">Open</button>
       </div>
     </div>
-    <button class="btn" id="content-save-btn" type="button" style="margin-top:14px;max-width:260px">Save dashboard content</button>
-    <div class="error" id="content-status"></div>
 
-    <div class="card" style="margin-top:20px">
-      <div class="eyebrow">Payment requests</div>
-      <h1>Pending &amp; approved</h1>
-      <p>Check your wallet for each amount below, then approve the ones that have arrived.</p>
-      <button class="back" id="admin-refresh" type="button">↻ Refresh list</button>
-      <div id="admin-list" style="display:flex;flex-direction:column;gap:12px"></div>
-    </div>
+    <button class="back" id="admin-signout" type="button" style="margin-top:4px">Sign out</button>
+  </section>
+
+  <!-- Admin: manage indicators -->
+  <section class="card" id="step-admin-indicators" hidden>
+    <button class="back" data-go="admin">← Back</button>
+    <div class="eyebrow">Admin</div>
+    <h1>Indicators</h1>
+    <p>Add, edit or remove indicators. Customers see the name list and can open any one to get its Pine Script code.</p>
+    <div id="indicator-list" style="display:flex;flex-direction:column;gap:14px"></div>
+    <button class="back" id="indicator-add-btn" type="button">+ Add indicator</button>
+    <button class="btn" id="indicator-save-btn" type="button">Save indicators</button>
+    <div class="error" id="indicator-status"></div>
+  </section>
+
+  <!-- Admin: pending payments -->
+  <section class="card" id="step-admin-pending" hidden>
+    <button class="back" data-go="admin">← Back</button>
+    <div class="eyebrow">Admin</div>
+    <h1>Pending payments</h1>
+    <p>Check your wallet for each amount below, then approve the ones that have arrived.</p>
+    <button class="back" id="admin-pending-refresh" type="button">↻ Refresh list</button>
+    <div id="admin-pending-list" style="display:flex;flex-direction:column;gap:12px"></div>
+  </section>
+
+  <!-- Admin: payment history -->
+  <section class="card" id="step-admin-history" hidden>
+    <button class="back" data-go="admin">← Back</button>
+    <div class="eyebrow">Admin</div>
+    <h1>Payment history</h1>
+    <p>All approved payments.</p>
+    <button class="back" id="admin-history-refresh" type="button">↻ Refresh list</button>
+    <div id="admin-history-list" style="display:flex;flex-direction:column;gap:12px"></div>
   </section>
 
   <div class="foot">Payments go straight to the site owner's wallet.</div>
@@ -374,7 +416,11 @@ function setStatus(id) {
   el.querySelector("span").textContent = statusText();
 }
 
-const steps = { account: "step-account", offer: "step-offer", chain: "step-chain", addr: "step-addr", sent: "step-sent", status: "step-status", dashboard: "step-dashboard", admin: "step-admin" };
+const steps = {
+  account: "step-account", offer: "step-offer", chain: "step-chain", addr: "step-addr", sent: "step-sent", status: "step-status",
+  dashboard: "step-dashboard", "cust-indicators": "step-cust-indicators", "cust-indicator-code": "step-cust-indicator-code",
+  admin: "step-admin", "admin-indicators": "step-admin-indicators", "admin-pending": "step-admin-pending", "admin-history": "step-admin-history",
+};
 const copyAddrBtn = document.getElementById("copy-addr"), sentBtn = document.getElementById("sent-btn");
 const txidField = document.getElementById("txid-field"), txidInput = document.getElementById("tx-id");
 function resetSent() { copyAddrBtn.hidden = false; sentBtn.hidden = true; txidField.hidden = true; txidInput.value = ""; }
@@ -505,76 +551,76 @@ function explorerUrl(network, txId) {
   return (map[network] || "") + encodeURIComponent(txId);
 }
 
-// ===================== DASHBOARD CONTENT (admin-editable) =====================
-const CONTENT_DEFAULTS = {
-  download_title: "Your download",
-  download_desc: "This is a placeholder — add your real file or link here once you're ready.",
-  download_url: "",
-  download_btn: "Open",
-  community_title: "Community access",
-  community_desc: "This is a placeholder — add your group, site or tool link here once you're ready.",
-  community_url: "",
-  community_btn: "Open",
-};
+// ===================== INDICATORS (admin-editable Pine Script list) =====================
+async function fetchIndicators() {
+  try {
+    const result = await callApi("get_content", {});
+    if (result.ok && result.content && result.content.indicators) {
+      const list = JSON.parse(result.content.indicators);
+      if (Array.isArray(list)) return list;
+    }
+  } catch (err) { /* fall through to empty list */ }
+  return [];
+}
 
-function setDashCard(key, content) {
-  const root = document.getElementById("dash-action-" + key);
-  if (!root) return;
-  root.querySelector("h2").textContent = content[key + "_title"] || CONTENT_DEFAULTS[key + "_title"];
-  root.querySelector("p").textContent = content[key + "_desc"] || CONTENT_DEFAULTS[key + "_desc"];
-  const btn = root.querySelector("button");
-  const url = content[key + "_url"];
-  if (url) {
-    btn.disabled = false;
-    btn.textContent = content[key + "_btn"] || "Open";
-    btn.onclick = () => window.open(url, "_blank", "noopener");
-  } else {
-    btn.disabled = true;
-    btn.textContent = "Coming soon";
-    btn.onclick = null;
+async function saveIndicators(list) {
+  return callApi("update_content", { content: { indicators: JSON.stringify(list) } });
+}
+
+function renderIndicatorEditor(list) {
+  const listEl = document.getElementById("indicator-list");
+  listEl.innerHTML = "";
+  if (!list.length) {
+    listEl.innerHTML = '<div class="empty">No indicators yet — add one below.</div>';
+    return;
   }
-}
-
-async function loadDashboardContent() {
-  let content = {};
-  try {
-    const result = await callApi("get_content", {});
-    if (result.ok && result.content) content = result.content;
-  } catch (err) { /* keep defaults if this fails */ }
-  const merged = { ...CONTENT_DEFAULTS, ...content };
-  setDashCard("download", merged);
-  setDashCard("community", merged);
-}
-
-async function loadAdminContent() {
-  let content = {};
-  try {
-    const result = await callApi("get_content", {});
-    if (result.ok && result.content) content = result.content;
-  } catch (err) { /* leave fields at their defaults */ }
-  const merged = { ...CONTENT_DEFAULTS, ...content };
-  Object.keys(CONTENT_DEFAULTS).forEach(key => {
-    const el = document.getElementById("c-" + key);
-    if (el) el.value = merged[key];
+  list.forEach((ind, i) => {
+    const card = document.createElement("div");
+    card.className = "ind-edit-card";
+    card.innerHTML = `
+      <div class="field"><label>Name</label><input class="ind-name" value="${ind.name.replace(/"/g, "&quot;")}" placeholder="e.g. Trend Reversal Scanner"></div>
+      <div class="field"><label>Pine Script code</label><textarea class="ind-code" placeholder="//@version=5
+indicator(...)">${ind.code}</textarea></div>
+      <button class="back ind-delete" type="button">Delete this indicator</button>
+    `;
+    card.querySelector(".ind-delete").addEventListener("click", () => {
+      list.splice(i, 1);
+      renderIndicatorEditor(list);
+    });
+    listEl.appendChild(card);
   });
 }
 
-document.getElementById("content-save-btn").addEventListener("click", async () => {
-  const btn = document.getElementById("content-save-btn");
-  const statusEl = document.getElementById("content-status");
-  const content = {};
-  Object.keys(CONTENT_DEFAULTS).forEach(key => {
-    const el = document.getElementById("c-" + key);
-    content[key] = el ? el.value.trim() : "";
+let adminIndicators = [];
+async function loadAdminIndicators() {
+  document.getElementById("indicator-status").textContent = "";
+  document.getElementById("indicator-list").innerHTML = '<div class="empty">Loading…</div>';
+  adminIndicators = await fetchIndicators();
+  renderIndicatorEditor(adminIndicators);
+}
+document.getElementById("indicator-add-btn").addEventListener("click", () => {
+  adminIndicators.push({ id: "ind" + Date.now(), name: "", code: "" });
+  renderIndicatorEditor(adminIndicators);
+});
+document.getElementById("indicator-save-btn").addEventListener("click", async () => {
+  const btn = document.getElementById("indicator-save-btn");
+  const statusEl = document.getElementById("indicator-status");
+  const cards = document.querySelectorAll("#indicator-list .ind-edit-card");
+  const list = [];
+  cards.forEach((card, i) => {
+    const name = card.querySelector(".ind-name").value.trim();
+    const code = card.querySelector(".ind-code").value;
+    if (name || code.trim()) list.push({ id: (adminIndicators[i] && adminIndicators[i].id) || "ind" + Date.now() + i, name, code });
   });
   btn.disabled = true;
   btn.textContent = "Saving…";
   statusEl.textContent = "";
   try {
-    const result = await callApi("update_content", { content });
+    const result = await saveIndicators(list);
     if (result.ok) {
-      statusEl.style.color = "var(--live)";
-      statusEl.textContent = "Saved — customer dashboards will show this now.";
+      adminIndicators = list;
+      statusEl.style.color = "#1f9d55";
+      statusEl.textContent = "Saved — customers will see this list now.";
     } else {
       statusEl.style.color = "#c0392b";
       statusEl.textContent = "Could not save. Please try again.";
@@ -584,14 +630,44 @@ document.getElementById("content-save-btn").addEventListener("click", async () =
     statusEl.textContent = "Could not reach the server.";
   }
   btn.disabled = false;
-  btn.textContent = "Save dashboard content";
+  btn.textContent = "Save indicators";
+});
+
+async function loadCustIndicators() {
+  const listEl = document.getElementById("cust-indicator-list");
+  listEl.innerHTML = '<div class="empty">Loading…</div>';
+  const list = await fetchIndicators();
+  if (!list.length) {
+    listEl.innerHTML = '<div class="empty">No indicators have been added yet.</div>';
+    return;
+  }
+  listEl.innerHTML = "";
+  list.forEach(ind => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "ind-name-btn";
+    btn.innerHTML = '<span></span><span class="arrow">›</span>';
+    btn.querySelector("span").textContent = ind.name || "(untitled indicator)";
+    btn.addEventListener("click", () => {
+      document.getElementById("cust-code-title").textContent = ind.name || "(untitled indicator)";
+      document.getElementById("cust-code-text").textContent = ind.code;
+      show("cust-indicator-code");
+    });
+    listEl.appendChild(btn);
+  });
+}
+document.getElementById("cust-open-indicators").addEventListener("click", () => { show("cust-indicators"); loadCustIndicators(); });
+document.getElementById("cust-code-copy").addEventListener("click", () => {
+  const btn = document.getElementById("cust-code-copy");
+  const text = document.getElementById("cust-code-text").textContent;
+  navigator.clipboard?.writeText(text).catch(() => {});
+  btn.textContent = "Copied!";
+  setTimeout(() => { btn.textContent = "Copy Pine Script code"; }, 1500);
 });
 
 async function afterSignedIn() {
   if (currentEmail.toLowerCase() === ADMIN_EMAIL.toLowerCase()) {
     show("admin");
-    loadAdminRequests();
-    loadAdminContent();
     return;
   }
   try {
@@ -606,7 +682,6 @@ async function afterSignedIn() {
         ? new Date(req.approvedAt).toLocaleDateString([], { year: "numeric", month: "short", day: "numeric" })
         : "Today";
       show("dashboard");
-      loadDashboardContent();
       return;
     }
     if (req) {
@@ -619,59 +694,82 @@ async function afterSignedIn() {
   show("offer");
 }
 
-async function loadAdminRequests() {
-  const listEl = document.getElementById("admin-list");
+// ===================== ADMIN: pending payments / payment history =====================
+function renderRequestList(listEl, requests, { showApprove, onApproved }) {
+  if (!requests.length) {
+    listEl.innerHTML = '<div class="empty">Nothing here yet.</div>';
+    return;
+  }
+  listEl.innerHTML = "";
+  requests.forEach(r => {
+    const card = document.createElement("div");
+    card.className = "req-card";
+    card.innerHTML = `
+      <div class="req-email"></div>
+      <div class="row"><span>Amount</span><span>${r.amount} ${r.coin}</span></div>
+      <div class="row"><span>Network</span><span>${r.network}</span></div>
+      <div class="row"><span>Status</span><span>${badgeHtml(r.status)}</span></div>
+      ${r.txId ? '<div class="row"><span>Tx ID</span><a class="req-txid" target="_blank" rel="noopener"></a></div>' : ""}
+      ${showApprove && r.status === "pending" ? '<button class="small-btn" type="button">Approve</button>' : ""}
+    `;
+    card.querySelector(".req-email").textContent = r.email; // set via textContent to avoid any markup injection
+    if (r.txId) {
+      const a = card.querySelector(".req-txid");
+      a.textContent = r.txId.length > 18 ? r.txId.slice(0, 8) + "…" + r.txId.slice(-6) : r.txId;
+      a.href = explorerUrl(r.network, r.txId);
+    }
+    if (showApprove && r.status === "pending") {
+      card.querySelector(".small-btn").addEventListener("click", async e => {
+        const btn = e.currentTarget;
+        btn.disabled = true; btn.textContent = "Approving…";
+        try {
+          const res = await callApi("approve_request", { id: r.id });
+          if (res.ok) onApproved();
+          else { btn.disabled = false; btn.textContent = "Approve"; }
+        } catch (err) { btn.disabled = false; btn.textContent = "Approve"; }
+      });
+    }
+    listEl.appendChild(card);
+  });
+}
+
+async function loadAdminPending() {
+  const listEl = document.getElementById("admin-pending-list");
   listEl.innerHTML = '<div class="empty">Loading…</div>';
   try {
     const result = await callApi("list_requests", {});
-    if (!result.ok || !result.requests.length) {
-      listEl.innerHTML = '<div class="empty">No payment requests yet.</div>';
-      return;
-    }
-    listEl.innerHTML = "";
-    result.requests.forEach(r => {
-      const card = document.createElement("div");
-      card.className = "req-card";
-      card.innerHTML = `
-        <div class="req-email"></div>
-        <div class="row"><span>Amount</span><span>${r.amount} ${r.coin}</span></div>
-        <div class="row"><span>Network</span><span>${r.network}</span></div>
-        <div class="row"><span>Status</span><span>${badgeHtml(r.status)}</span></div>
-        ${r.txId ? '<div class="row"><span>Tx ID</span><a class="req-txid" target="_blank" rel="noopener"></a></div>' : ""}
-        ${r.status === "pending" ? '<button class="small-btn" type="button">Approve</button>' : ""}
-      `;
-      card.querySelector(".req-email").textContent = r.email; // set via textContent to avoid any markup injection
-      if (r.txId) {
-        const a = card.querySelector(".req-txid");
-        a.textContent = r.txId.length > 18 ? r.txId.slice(0, 8) + "…" + r.txId.slice(-6) : r.txId;
-        a.href = explorerUrl(r.network, r.txId);
-      }
-      if (r.status === "pending") {
-        card.querySelector(".small-btn").addEventListener("click", async e => {
-          const btn = e.currentTarget;
-          btn.disabled = true; btn.textContent = "Approving…";
-          try {
-            const res = await callApi("approve_request", { id: r.id });
-            if (res.ok) loadAdminRequests();
-            else { btn.disabled = false; btn.textContent = "Approve"; }
-          } catch (err) { btn.disabled = false; btn.textContent = "Approve"; }
-        });
-      }
-      listEl.appendChild(card);
-    });
+    const requests = result.ok ? result.requests.filter(r => r.status === "pending") : [];
+    renderRequestList(listEl, requests, { showApprove: true, onApproved: loadAdminPending });
   } catch (err) {
     listEl.innerHTML = '<div class="empty">Could not load requests. Check your connection and refresh.</div>';
   }
 }
-document.getElementById("admin-refresh").addEventListener("click", loadAdminRequests);
+async function loadAdminHistory() {
+  const listEl = document.getElementById("admin-history-list");
+  listEl.innerHTML = '<div class="empty">Loading…</div>';
+  try {
+    const result = await callApi("list_requests", {});
+    const requests = result.ok ? result.requests.filter(r => r.status === "approved") : [];
+    renderRequestList(listEl, requests, { showApprove: false, onApproved: () => {} });
+  } catch (err) {
+    listEl.innerHTML = '<div class="empty">Could not load requests. Check your connection and refresh.</div>';
+  }
+}
+document.getElementById("admin-open-indicators").addEventListener("click", () => { show("admin-indicators"); loadAdminIndicators(); });
+document.getElementById("admin-open-pending").addEventListener("click", () => { show("admin-pending"); loadAdminPending(); });
+document.getElementById("admin-open-history").addEventListener("click", () => { show("admin-history"); loadAdminHistory(); });
+document.getElementById("admin-pending-refresh").addEventListener("click", loadAdminPending);
+document.getElementById("admin-history-refresh").addEventListener("click", loadAdminHistory);
 
-document.getElementById("dash-signout").addEventListener("click", () => {
+function signOutToAccount() {
   currentEmail = null; currentPasswordHash = null;
   document.getElementById("acc-email").value = "";
   document.getElementById("acc-pass").value = "";
   setAccMode("signin");
   show("account");
-});
+}
+document.getElementById("dash-signout").addEventListener("click", signOutToAccount);
+document.getElementById("admin-signout").addEventListener("click", signOutToAccount);
 
 document.getElementById("account-form").addEventListener("submit", async e => {
   e.preventDefault();
