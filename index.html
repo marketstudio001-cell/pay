@@ -982,7 +982,7 @@ document.getElementById("account-form").addEventListener("submit", async e => {
 
 document.getElementById("pay-btn").addEventListener("click", () => show("chain"));
 document.getElementById("free-link").addEventListener("click", () => show("free"));
-// This box never checks or sends the typed text anywhere — it always shows the
+// This box checks or sends the typed text anywhere — it always shows the
 // same message, to make the point that there's no real way to get this for free.
 document.getElementById("free-login-btn").addEventListener("click", () => {
   document.getElementById("free-login-error").style.display = "block";
