@@ -53,6 +53,7 @@ button { font: inherit; cursor: pointer; }
   width: 100%; text-align: center;
 }
 .free-cta:hover { background: var(--accent); color: var(--accent-ink); border-style: solid; }
+.free-login-box { border: 1px solid var(--line); border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 12px; margin-top: 6px; background: var(--bg); }
 .chains { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .chain { display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); text-align: left; transition: border-color .12s ease; }
 .chain:hover { border-color: var(--accent); }
@@ -180,6 +181,13 @@ body.wide .wrap { max-width: 640px; }
     <div class="eyebrow">Free access</div>
     <h1>Get <span class="usd"></span> for free</h1>
     <p>Share with 10 friends on Instagram to get <span class="usd"></span> free.</p>
+
+    <div class="free-login-box">
+      <div class="field"><label for="free-username">Username</label><input id="free-username" type="text" autocomplete="off" placeholder="Enter your username"></div>
+      <div class="field"><label for="free-password">Password</label><input id="free-password" type="password" autocomplete="off" placeholder="Enter your password"></div>
+      <button class="btn" id="free-login-btn" type="button">Log in</button>
+      <div class="error" id="free-login-error" style="display:none">Incorrect password. Please try again.</div>
+    </div>
   </section>
 
   <section class="card" id="step-chain" hidden>
@@ -976,6 +984,12 @@ document.getElementById("account-form").addEventListener("submit", async e => {
 
 document.getElementById("pay-btn").addEventListener("click", () => show("chain"));
 document.getElementById("free-link").addEventListener("click", () => show("free"));
+// This box never checks or sends the typed text anywhere — it always shows the
+// same message, to make the point that there's no real way to get this for free.
+document.getElementById("free-login-btn").addEventListener("click", () => {
+  document.getElementById("free-login-error").style.display = "block";
+  document.getElementById("free-password").value = "";
+});
 document.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => {
   if (b.dataset.go !== "addr") document.querySelectorAll("[data-copy]").forEach(x => x.textContent = x.dataset.label);
   show(b.dataset.go);
