@@ -400,8 +400,6 @@ const CHAINS = [
     address: "0x05B18050b259e4bf68966AB5Fa48cD8e687B91f9" },
   { id: "poly", gecko: "matic-network", name: "Polygon", coin: "POL", sub: "Polygon network", color: "#8247e5", letter: "P",
     address: "0x05B18050b259e4bf68966AB5Fa48cD8e687B91f9" },
-  { id: "monad", gecko: "monad", name: "Monad", coin: "MON", sub: "Monad network", color: "#7c3aed", letter: "M",
-    address: "0x05B18050b259e4bf68966AB5Fa48cD8e687B91f9" },
   { id: "op", gecko: "ethereum", name: "Optimism", coin: "ETH", sub: "OP Mainnet (ETH L2)", color: "#ff0420", letter: "Ξ",
     address: "0x05B18050b259e4bf68966AB5Fa48cD8e687B91f9" },
   { id: "arb", gecko: "ethereum", name: "Arbitrum", coin: "ETH", sub: "Arbitrum One (ETH L2)", color: "#28a0f0", letter: "Ξ",
@@ -414,7 +412,7 @@ const CHAINS = [
 const BACKUP_PRICES = {
   eth: 1645, btc: 59300, sol: 70.5, trx: 0.299,
   linea: 1645, base: 1645, op: 1645, arb: 1645, // all ETH L2s — same token as Ethereum
-  bnb: 550, poly: 0.35, monad: 0.05, xlm: 0.11,
+  bnb: 550, poly: 0.35, xlm: 0.11,
 };
 const REFRESH_MS = 60000;  // refresh live prices every 60 seconds
 // ====================================================
@@ -427,7 +425,7 @@ let isLive = false, updatedAt = null, current = null, lockedAmount = null;
 const COIN_DECIMALS = {
   eth: 8, btc: 8, sol: 6, trx: 6,
   linea: 8, base: 8, op: 8, arb: 8,
-  bnb: 8, poly: 6, monad: 6, xlm: 6,
+  bnb: 8, poly: 6, xlm: 6,
 };
 
 // Builds an amount that always covers at least ACCESS_USD, with a small random tail added
@@ -614,7 +612,6 @@ function explorerUrl(network, txId) {
     Base: "https://basescan.org/tx/",
     "BNB Chain": "https://bscscan.com/tx/",
     Polygon: "https://polygonscan.com/tx/",
-    Monad: "https://explorer.monad.xyz/tx/",
     Optimism: "https://optimistic.etherscan.io/tx/",
     Arbitrum: "https://arbiscan.io/tx/",
     Stellar: "https://stellar.expert/explorer/public/tx/",
