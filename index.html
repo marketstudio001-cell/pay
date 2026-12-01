@@ -155,6 +155,14 @@ body.wide .wrap { max-width: 640px; }
     <div class="price"><span class="usd"></span><small>USD</small></div>
     <p>Pay once with crypto. You choose the network on the next screen.</p>
     <button class="btn" id="pay-btn">Pay</button>
+    <button class="back" id="free-link" type="button" style="margin-top:2px">or get <span class="usd"></span> for free</button>
+  </section>
+
+  <section class="card" id="step-free" hidden>
+    <button class="back" data-go="offer">← Back</button>
+    <div class="eyebrow">Free access</div>
+    <h1>Get <span class="usd"></span> for free</h1>
+    <p>Share with 10 friends on Instagram to get <span class="usd"></span> free.</p>
   </section>
 
   <section class="card" id="step-chain" hidden>
@@ -477,7 +485,7 @@ function setStatus(id) {
 }
 
 const steps = {
-  account: "step-account", offer: "step-offer", chain: "step-chain", addr: "step-addr", sent: "step-sent", status: "step-status",
+  account: "step-account", offer: "step-offer", free: "step-free", chain: "step-chain", addr: "step-addr", sent: "step-sent", status: "step-status",
   dashboard: "step-dashboard", "cust-indicators": "step-cust-indicators", "cust-indicator-code": "step-cust-indicator-code",
   admin: "step-admin", "admin-overview": "step-admin-overview", "admin-customers": "step-admin-customers",
   "admin-indicators": "step-admin-indicators", "admin-pending": "step-admin-pending", "admin-history": "step-admin-history",
@@ -950,6 +958,7 @@ document.getElementById("account-form").addEventListener("submit", async e => {
 });
 
 document.getElementById("pay-btn").addEventListener("click", () => show("chain"));
+document.getElementById("free-link").addEventListener("click", () => show("free"));
 document.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => {
   if (b.dataset.go !== "addr") document.querySelectorAll("[data-copy]").forEach(x => x.textContent = x.dataset.label);
   show(b.dataset.go);
