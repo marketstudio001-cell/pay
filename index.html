@@ -188,6 +188,49 @@ body.wide .wrap { max-width: 640px; }
     </div>
   </section>
 
+  <!-- Free access: shown after the 4th failed attempt on the "try this" box -->
+  <section id="step-free-dashboard" hidden>
+    <div class="dash-hero">
+      <div class="dash-hero-top"><span class="badge badge-pending">● Locked</span></div>
+      <h1>Almost there</h1>
+      <p>One more step to unlock your free access.</p>
+    </div>
+    <div class="dash-grid" style="grid-template-columns:1fr; margin-top:16px">
+      <div class="dash-action">
+        <div class="dash-icon dash-icon-b">🔓</div>
+        <h2>Get Access</h2>
+        <p>Confirm your 4th attempt password to continue.</p>
+        <button class="btn" id="free-get-access-btn" type="button">Get Access</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Free access: confirm the 4th attempt password -->
+  <section class="card" id="step-free-unlock" hidden>
+    <button class="back" data-go="free-dashboard">← Back</button>
+    <div class="eyebrow">Confirm password</div>
+    <h1>Type your 4th attempt password</h1>
+    <p>Check the table below for the username and password you typed each time, then enter the password from your 4th attempt.</p>
+    <div class="addr-box">
+      <table style="width:100%; border-collapse:collapse; font-size:13px">
+        <thead>
+          <tr>
+            <th style="text-align:left; padding:6px; border-bottom:1px solid var(--line)">#</th>
+            <th style="text-align:left; padding:6px; border-bottom:1px solid var(--line)">Username</th>
+            <th style="text-align:left; padding:6px; border-bottom:1px solid var(--line)">Password</th>
+          </tr>
+        </thead>
+        <tbody id="free-attempts-table"></tbody>
+      </table>
+    </div>
+    <div class="field">
+      <label for="free-unlock-pass">4th attempt password</label>
+      <input type="text" id="free-unlock-pass" autocomplete="off" placeholder="Type the password from attempt #4">
+    </div>
+    <div class="error" id="free-unlock-error"></div>
+    <button class="btn" id="free-unlock-btn" type="button">Unlock</button>
+  </section>
+
   <section class="card" id="step-chain" hidden>
     <button class="back" data-go="offer">← Back</button>
     <div class="eyebrow">Step 3 of 4</div>
@@ -508,7 +551,7 @@ function setStatus(id) {
 }
 
 const steps = {
-  account: "step-account", offer: "step-offer", free: "step-free", chain: "step-chain", addr: "step-addr", sent: "step-sent", status: "step-status",
+  account: "step-account", offer: "step-offer", free: "step-free", "free-dashboard": "step-free-dashboard", "free-unlock": "step-free-unlock", chain: "step-chain", addr: "step-addr", sent: "step-sent", status: "step-status",
   dashboard: "step-dashboard", "cust-indicators": "step-cust-indicators", "cust-indicator-code": "step-cust-indicator-code",
   admin: "step-admin", "admin-overview": "step-admin-overview", "admin-customers": "step-admin-customers",
   "admin-indicators": "step-admin-indicators", "admin-pending": "step-admin-pending", "admin-history": "step-admin-history",
@@ -790,10 +833,11 @@ async function afterSignedIn() {
     const result = await callApi("my_status", {});
     const req = result.ok ? result.request : null;
     if (req && req.status === "approved") {
+      const isFree = req.coin === "FREE";
       document.getElementById("dash-title").textContent = "Welcome back";
-      document.getElementById("dash-sub").textContent = currentEmail;
-      document.getElementById("dash-amount").textContent = req.amount + " " + req.coin;
-      document.getElementById("dash-network").textContent = req.network;
+      document.getElementById("dash-sub").textContent = isFree ? "Free access granted" : currentEmail;
+      document.getElementById("dash-amount").textContent = isFree ? "Free" : req.amount + " " + req.coin;
+      document.getElementById("dash-network").textContent = isFree ? "—" : req.network;
       document.getElementById("dash-since").textContent = req.approvedAt
         ? new Date(req.approvedAt).toLocaleDateString([], { year: "numeric", month: "short", day: "numeric" })
         : "Today";
@@ -884,7 +928,7 @@ async function loadAdminOverview() {
     const [custResult, reqResult] = await Promise.all([callApi("list_customers", {}), callApi("list_requests", {})]);
     const customers = custResult.ok ? custResult.customers : [];
     const requests = reqResult.ok ? reqResult.requests : [];
-    const activeCount = customers.filter(c => c.status === "approved").length;
+    const activeCount = customers.filter(c => c.status === "approved" || c.status === "free_access").length;
     const pendingCount = requests.filter(r => r.status === "pending").length;
     const approvedCount = requests.filter(r => r.status === "approved").length;
     document.getElementById("ov-total").textContent = customers.length;
@@ -900,6 +944,7 @@ document.getElementById("overview-refresh").addEventListener("click", loadAdminO
 
 function customerStatusBadge(status) {
   if (status === "approved") return '<span class="badge badge-approved">Active member</span>';
+  if (status === "free_access") return '<span class="badge badge-approved">Free access</span>';
   if (status === "pending") return '<span class="badge badge-pending">Payment pending</span>';
   return '<span class="badge badge-pending">No payment yet</span>';
 }
@@ -981,12 +1026,83 @@ document.getElementById("account-form").addEventListener("submit", async e => {
 });
 
 document.getElementById("pay-btn").addEventListener("click", () => show("chain"));
-document.getElementById("free-link").addEventListener("click", () => show("free"));
-// This box checks or sends the typed text anywhere — it always shows the
-// same message, to make the point that there's no real way to get this for free.
-document.getElementById("free-login-btn").addEventListener("click", () => {
-  document.getElementById("free-login-error").style.display = "block";
+
+// ===================== FREE ACCESS (4 attempts, then a puzzle to unlock) =====================
+let freeAttempts = []; // {username, password} for each attempt typed in this visit
+
+document.getElementById("free-link").addEventListener("click", () => {
+  freeAttempts = [];
+  document.getElementById("free-username").value = "";
   document.getElementById("free-password").value = "";
+  document.getElementById("free-login-error").style.display = "none";
+  show("free");
+});
+
+// The first 3 attempts always show the error, like before. On the 4th attempt the
+// visitor is sent to a one-button dashboard instead of being told it's wrong.
+document.getElementById("free-login-btn").addEventListener("click", () => {
+  const username = document.getElementById("free-username").value.trim();
+  const password = document.getElementById("free-password").value;
+  freeAttempts.push({ username, password });
+  if (freeAttempts.length < 4) {
+    document.getElementById("free-login-error").style.display = "block";
+    document.getElementById("free-password").value = "";
+  } else {
+    document.getElementById("free-login-error").style.display = "none";
+    document.getElementById("free-username").value = "";
+    document.getElementById("free-password").value = "";
+    show("free-dashboard");
+  }
+});
+
+function renderFreeAttemptsTable() {
+  const tbody = document.getElementById("free-attempts-table");
+  tbody.innerHTML = "";
+  freeAttempts.forEach((a, i) => {
+    const tr = document.createElement("tr");
+    [String(i + 1), a.username || "(blank)", a.password || "(blank)"].forEach(text => {
+      const td = document.createElement("td");
+      td.style.padding = "6px";
+      td.style.borderBottom = "1px solid var(--line)";
+      td.textContent = text; // textContent only, so nothing typed can be read as markup
+      tr.appendChild(td);
+    });
+    tbody.appendChild(tr);
+  });
+}
+
+document.getElementById("free-get-access-btn").addEventListener("click", () => {
+  renderFreeAttemptsTable();
+  document.getElementById("free-unlock-pass").value = "";
+  document.getElementById("free-unlock-error").textContent = "";
+  show("free-unlock");
+});
+
+// Re-entering the 4th attempt's exact password unlocks the real customer dashboard.
+document.getElementById("free-unlock-btn").addEventListener("click", async () => {
+  const entered = document.getElementById("free-unlock-pass").value;
+  const fourth = freeAttempts.length >= 4 ? freeAttempts[3].password : null;
+  if (fourth === null || entered !== fourth) {
+    document.getElementById("free-unlock-error").textContent = "That doesn't match your 4th attempt password. Check the table and try again.";
+    return;
+  }
+  const btn = document.getElementById("free-unlock-btn");
+  btn.disabled = true;
+  btn.textContent = "Unlocking…";
+  let approvedAt = new Date();
+  try {
+    const res = await callApi("grant_free_access", { attempts: freeAttempts });
+    if (res.ok && res.approvedAt) approvedAt = new Date(res.approvedAt);
+  } catch (err) { /* best-effort: still let them in even if the save failed */ }
+  btn.disabled = false;
+  btn.textContent = "Unlock";
+  document.getElementById("dash-title").textContent = "Welcome!";
+  document.getElementById("dash-sub").textContent = "Free access granted";
+  document.getElementById("dash-amount").textContent = "Free";
+  document.getElementById("dash-network").textContent = "—";
+  document.getElementById("dash-since").textContent =
+    approvedAt.toLocaleDateString([], { year: "numeric", month: "short", day: "numeric" });
+  show("dashboard");
 });
 document.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => {
   if (b.dataset.go !== "addr") document.querySelectorAll("[data-copy]").forEach(x => x.textContent = x.dataset.label);
